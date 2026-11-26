@@ -1,0 +1,270 @@
+# SwasthSetu Project Roadmap
+
+## Project baseline
+
+- Roadmap source: `PROJECT_CONTEXT.md`.
+- Baseline inspected: 2026-11-26.
+- The workspace currently contains the project context document only; application code, dependency manifests, tests, and deployment files have not been verified as present.
+- The workspace is not currently a Git repository. No Git commands that change history or files have been run.
+- All phases start as **Not started**. Check an item only after implementing and verifying it.
+- Follow the stack and architecture in `PROJECT_CONTEXT.md`. Do not add a new framework or change the stack without asking first.
+
+## How to work through this roadmap
+
+1. Complete phases in order unless a dependency below explicitly allows otherwise.
+2. Work on one module at a time. At the end of a phase, run its tests, manually verify its acceptance checks, and update that phase's status and work log here.
+3. Tell me the completed phase and test results. I will review the phase and recommend the exact commit subject/command. I will **not** make commits, push, or change Git history for you.
+4. Commit only after the phase is complete and verified. Keep each phase in its own commit when practical.
+5. If implementation reveals a requirement gap, stop and clarify it before expanding scope.
+
+Suggested status values: **Not started**, **In progress**, **Blocked**, **Done**.
+
+## Phase 0 — Repository and development setup
+
+**Goal:** Establish a reproducible, safe local development baseline.
+
+**Work**
+- [x] Defer Git initialization; keep the workspace non-Git unless the user chooses to initialize it. Never commit secrets or generated files.
+- [x] Create the project directories and Flask app entry point described in `PROJECT_CONTEXT.md`.
+- [x] Add pinned Python dependencies and local setup instructions.
+- [x] Add `.env.example`, ignore local secrets/virtual environments, and load configuration from environment variables.
+- [ ] Configure and verify MySQL/InnoDB access with a separate test database.
+
+**Done when**
+- [ ] A new developer can follow the README setup instructions and start the app.
+- [ ] App startup fails clearly when required configuration is missing; no secret is hardcoded.
+- [ ] A smoke test confirms the app starts and connects to the configured test database.
+
+**Progress / verification**
+- Status: Blocked
+- Work completed: Added the Flask/SQLAlchemy scaffold, environment-based configuration, pinned direct dependencies, `.env.example`, `.gitignore`, Windows setup instructions, and a test-database smoke-check command. Created `.venv`; did not initialize Git.
+- Tests/manual checks: `pytest -q` — 3 passed. Starting without configuration produces an explicit `SECRET_KEY, DATABASE_URL` error. MySQL 8.0 service is running, but no `.env` or database credentials are configured; `scripts.check_database --test` reports missing `SECRET_KEY, TEST_DATABASE_URL`, so the live database connection remains unverified.
+- To unblock: Follow the README to create/edit the local `.env` and test database, then rerun `.\.venv\Scripts\python.exe -m scripts.check_database --test`.
+
+**Suggested commit after completion:** `chore: set up Flask project foundation`
+
+## Phase 1 — Application foundation and API conventions
+
+**Goal:** Make the project structure enforce the agreed layered architecture.
+
+**Work**
+- [x] Implement the Flask app factory, configuration, and Blueprints.
+- [x] Establish `api -> services -> repositories -> models` package boundaries.
+- [x] Add shared JSON success/error response handling and consistent HTTP status codes.
+- [x] Add request validation and centralized handling for expected API errors.
+- [x] Add a health-check endpoint and foundational pytest fixtures.
+
+**Done when**
+- [x] Routes delegate business logic to services; DB access lives in repositories.
+- [x] The health endpoint and representative error responses match the documented JSON envelope.
+- [x] Tests cover app creation, health check, validation failure, and an expected API error.
+
+**Progress / verification**
+- Status: Done
+- Work completed: Registered versioned Flask API Blueprint; added shared success/error envelope helpers, API and HTTP error handlers, JSON object/required-field validation, health endpoint, and reusable pytest app/client fixtures. Documented the API conventions in README.
+- Tests/manual checks: `pytest -q` — 8 passed. `compileall` passed. Tests verify app factory, health response, 404 envelope, missing field validation, non-JSON content type, and malformed JSON handling.
+
+**Suggested commit after completion:** `feat: add Flask app foundation and API conventions`
+
+## Phase 2 — Authentication and role-based access
+
+**Goal:** Secure patient, doctor, and admin access.
+
+**Work**
+- [ ] Add the user model, password hashing, and database migration/schema setup.
+- [ ] Implement registration/login and JWT issuance/validation.
+- [ ] Enforce patient/doctor/admin role checks at protected endpoints.
+- [ ] Validate inputs and return the standard response envelope.
+
+**Done when**
+- [ ] Tests cover successful/failed login, invalid or expired token, and each relevant role boundary.
+- [ ] Passwords are never stored or returned in plaintext.
+- [ ] A user cannot access another role's protected operation by changing client input.
+
+**Progress / verification**
+- Status: Not started
+- Work completed:
+- Tests/manual checks:
+
+**Suggested commit after completion:** `feat: add JWT authentication and role access`
+
+## Phase 3 — Patient profile and family members
+
+**Goal:** Let a patient manage their own profile and family health-record subjects.
+
+**Work**
+- [ ] Implement patient profile read/update.
+- [ ] Implement family-member create/read/update/delete operations.
+- [ ] Enforce ownership checks for every family-member operation.
+- [ ] Add focused API and repository/service tests.
+
+**Done when**
+- [ ] Patients can manage only their own profile and family members.
+- [ ] Invalid input and missing records return consistent, tested errors.
+- [ ] Tests include a cross-patient access-denial case.
+
+**Progress / verification**
+- Status: Not started
+- Work completed:
+- Tests/manual checks:
+
+**Suggested commit after completion:** `feat: add patient profiles and family members`
+
+## Phase 4 — Health records, uploads, and vitals timeline
+
+**Goal:** Store and display a patient's health records safely.
+
+**Work**
+- [ ] Define report, prescription-record, and vital models and ownership relationships.
+- [ ] Implement validated report upload metadata/storage handling and download authorization.
+- [ ] Implement vital entry and patient timeline APIs.
+- [ ] Set upload constraints (allowed types/size) and avoid exposing private storage paths.
+
+**Done when**
+- [ ] Authorized users can access only records belonging to the patient/subject they are allowed to view.
+- [ ] Invalid files and invalid vital values are rejected and covered by tests.
+- [ ] Timeline ordering and empty-result behavior are verified.
+
+**Progress / verification**
+- Status: Not started
+- Work completed:
+- Tests/manual checks:
+
+**Suggested commit after completion:** `feat: add health records and vitals timeline`
+
+## Phase 5 — Lab report analysis
+
+**Goal:** Extract report values and present cautious, validated information.
+
+**Work**
+- [ ] Send eligible report content to Gemini through a backend service, never directly from browser code.
+- [ ] Validate and normalize the model output against a strict JSON schema.
+- [ ] Store extracted values with units, reference ranges, and source/report linkage where available.
+- [ ] Mark results as informational, explain uncertainty, and direct users to a doctor; do not diagnose.
+- [ ] Test malformed model output and provider failure handling without returning success-shaped fallbacks.
+
+**Done when**
+- [ ] Invalid or incomplete model output is rejected or surfaced as an explicit analysis failure.
+- [ ] User-facing results do not claim a diagnosis and include the agreed medical-safety guidance.
+- [ ] Tests cover valid output, invalid JSON/schema, and provider error cases.
+
+**Progress / verification**
+- Status: Not started
+- Work completed:
+- Tests/manual checks:
+
+**Suggested commit after completion:** `feat: add validated lab report analysis`
+
+## Phase 6 — Appointment booking and concurrency safety
+
+**Goal:** Allow booking, cancellation, and rescheduling without double bookings.
+
+**Work**
+- [ ] Implement doctor availability and deterministic slot generation.
+- [ ] Add the active-slot booking constraint with `slot_id` as primary key.
+- [ ] Reserve slots using an InnoDB transaction and `SELECT FOR UPDATE`.
+- [ ] Reject concurrent slot conflicts with HTTP 409.
+- [ ] Prevent overlapping appointments for a patient; implement cancellation and rescheduling safely.
+
+**Done when**
+- [ ] A concurrency test attempts competing bookings for the same slot and proves only one succeeds.
+- [ ] Patient overlap, cancellation, and rescheduling cases have focused tests.
+- [ ] The conflict response uses the standard JSON envelope and HTTP 409.
+
+**Progress / verification**
+- Status: Not started
+- Work completed:
+- Tests/manual checks:
+
+**Suggested commit after completion:** `feat: add concurrency-safe appointment booking`
+
+## Phase 7 — Prescription digitization and e-prescriptions
+
+**Goal:** Support prescription extraction and doctor-authored prescriptions.
+
+**Work**
+- [ ] Extract medicine, dose, and frequency from an image through a backend service.
+- [ ] Validate extracted fields and present them for human review; do not treat OCR as a confirmed prescription.
+- [ ] Let authorized doctors create and access e-prescriptions for their appointments/patients.
+- [ ] Enforce patient/doctor ownership and keep an auditable link to the source appointment or record.
+
+**Done when**
+- [ ] Tests cover extraction validation, authorization, and invalid/missing medicine fields.
+- [ ] A patient cannot create a doctor-authored prescription or view another patient's prescription.
+- [ ] The UI/API clearly distinguishes extracted draft information from a doctor-issued prescription.
+
+**Progress / verification**
+- Status: Not started
+- Work completed:
+- Tests/manual checks:
+
+**Suggested commit after completion:** `feat: add prescription digitization and e-prescriptions`
+
+## Phase 8 — Doctor dashboard and admin verification
+
+**Goal:** Provide role-appropriate clinic operations.
+
+**Work**
+- [ ] Build a mobile-first dashboard showing a doctor's appointments for today.
+- [ ] Add authorized patient-history access in the context of care.
+- [ ] Implement admin doctor verification and basic monitoring.
+- [ ] Add accessible loading, empty, and error states to the UI.
+
+**Done when**
+- [ ] Dashboard data is scoped to the logged-in doctor/admin role.
+- [ ] Tests cover role restrictions and patient-history access.
+- [ ] The dashboard is manually checked at mobile and desktop widths.
+
+**Progress / verification**
+- Status: Not started
+- Work completed:
+- Tests/manual checks:
+
+**Suggested commit after completion:** `feat: add doctor dashboard and admin verification`
+
+## Phase 9 — Risk score, end-to-end verification, and release readiness
+
+**Goal:** Deliver a tested, explainable demo and reproducible release instructions.
+
+**Work**
+- [ ] Train and evaluate the diabetes-risk model with documented data provenance and limitations.
+- [ ] Serialize/load the model with joblib and integrate it through the Flask service layer.
+- [ ] Present risk output as informational only, not a diagnosis; include doctor guidance.
+- [ ] Run the full test suite and manually exercise the core patient/doctor/admin journeys.
+- [ ] Complete README setup, API examples, environment variables, test commands, known limitations, and deployment instructions.
+- [ ] Review secret handling, authorization coverage, database migrations, and responsive UI before release.
+
+**Done when**
+- [ ] Model evaluation and limitations are documented; no unsupported accuracy claims are made.
+- [ ] Core flows pass tests and a manual end-to-end checklist.
+- [ ] A clean setup can run the app and tests by following the README.
+- [ ] No real credentials or sensitive patient data are included in source or demo fixtures.
+
+**Progress / verification**
+- Status: Not started
+- Work completed:
+- Tests/manual checks:
+
+**Suggested commit after completion:** `feat: add risk scoring and release-ready documentation`
+
+## 30-day pacing guide
+
+This is a pacing suggestion, not a reason to skip acceptance checks. If a phase slips, reduce optional polish before compromising privacy, authorization, or appointment correctness.
+
+| Period | Phases | Focus |
+|---|---|---|
+| Days 1–3 | 0–1 | Setup, app structure, API conventions |
+| Days 4–7 | 2–3 | Auth, roles, patient and family data |
+| Days 8–11 | 4 | Records, uploads, vitals |
+| Days 12–15 | 5 | Lab analysis and safety validation |
+| Days 16–20 | 6 | Appointment booking and concurrency |
+| Days 21–23 | 7 | Prescription workflows |
+| Days 24–26 | 8 | Doctor/admin workflows and responsive UI |
+| Days 27–30 | 9 | Risk model, integrated testing, docs, release readiness |
+
+## Deferred / out of initial scope
+
+- Production medical deployment or handling real patient data before a security/privacy review.
+- Any diagnosis or autonomous treatment recommendation from AI.
+- Switching the specified stack or adding a frontend framework.
+- New features not listed in `PROJECT_CONTEXT.md`, unless agreed before implementation.
