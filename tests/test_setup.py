@@ -30,6 +30,13 @@ def test_app_initializes_with_test_configuration(app: Flask) -> None:
     assert app.config["SQLALCHEMY_DATABASE_URI"] == "sqlite://"
 
 
+def test_root_route_serves_visible_frontend(client: FlaskClient) -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    assert b"SwasthSetu" in response.data
+    assert b"/static/app.js" in response.data
+
+
 def test_health_endpoint_returns_standard_success_response(client: FlaskClient) -> None:
     response = client.get("/api/v1/health")
 

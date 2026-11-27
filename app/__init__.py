@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, render_template
 from werkzeug.exceptions import HTTPException
 
 from app.config import load_config
@@ -8,7 +8,11 @@ from app.utils.responses import error_response
 
 
 def create_app(*, testing: bool = False) -> Flask:
-    app = Flask(__name__)
+    app = Flask(
+        __name__,
+        template_folder="../frontend/templates",
+        static_folder="../frontend/static",
+    )
     app.config.from_mapping(load_config(testing=testing))
     app.config["TESTING"] = testing
     db.init_app(app)
@@ -28,6 +32,10 @@ def create_app(*, testing: bool = False) -> Flask:
     app.register_blueprint(patients_blueprint, url_prefix="/api/v1")
     app.register_blueprint(health_records_blueprint, url_prefix="/api/v1")
     app.register_blueprint(appointments_blueprint, url_prefix="/api/v1")
+
+    @app.get("/")
+    def index():
+        return render_template("index.html")
 
     jwt.unauthorized_loader(
         lambda _reason: error_response(
