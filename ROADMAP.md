@@ -115,20 +115,20 @@ Suggested status values: **Not started**, **In progress**, **Blocked**, **Done**
 **Goal:** Store and display a patient's health records safely.
 
 **Work**
-- [ ] Define report, prescription-record, and vital models and ownership relationships.
-- [ ] Implement validated report upload metadata/storage handling and download authorization.
-- [ ] Implement vital entry and patient timeline APIs.
-- [ ] Set upload constraints (allowed types/size) and avoid exposing private storage paths.
+- [x] Define report, prescription-record, and vital models and ownership relationships.
+- [x] Implement validated report upload metadata/storage handling and download authorization.
+- [x] Implement vital entry and patient timeline APIs.
+- [x] Set upload constraints (allowed types/size) and avoid exposing private storage paths.
 
 **Done when**
-- [ ] Authorized users can access only records belonging to the patient/subject they are allowed to view.
-- [ ] Invalid files and invalid vital values are rejected and covered by tests.
-- [ ] Timeline ordering and empty-result behavior are verified.
+- [x] Authorized users can access only records belonging to the patient/subject they are allowed to view.
+- [x] Invalid files and invalid vital values are rejected and covered by tests.
+- [x] Timeline ordering and empty-result behavior are verified.
 
 **Progress / verification**
-- Status: Not started
-- Work completed:
-- Tests/manual checks:
+- Status: Done
+- Work completed: Added health-report, prescription-record, and vital models; private report storage; report CRUD/download authorization; vitals APIs; and timeline aggregation.
+- Tests/manual checks: `pytest -q` — 26 passed. Python compilation passed. The migration chain applied all three migrations against temporary SQLite.
 
 **Suggested commit after completion:** `feat: add health records and vitals timeline`
 

@@ -30,4 +30,9 @@ def load_config(
         "SQLALCHEMY_TRACK_MODIFICATIONS": False,
         "SQLALCHEMY_ENGINE_OPTIONS": {"pool_pre_ping": True},
         "JWT_ACCESS_TOKEN_EXPIRES": timedelta(minutes=15),
+        "UPLOAD_FOLDER": os.environ.get(
+            "UPLOAD_FOLDER",
+            os.path.join(os.getcwd(), "instance", "uploads"),
+        ),
+        "MAX_CONTENT_LENGTH": 10 * 1024 * 1024,
     }

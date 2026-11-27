@@ -1,0 +1,117 @@
+from flask import Blueprint, request, send_file
+from flask_jwt_extended import get_jwt_identity
+from werkzeug.wrappers import Response
+
+from app.services.health_service import HealthService
+from app.utils.auth import role_required
+from app.utils.errors import ApiError
+from app.utils.responses import success_response
+from app.utils.validation import parse_json_object
+
+health_records_blueprint = Blueprint("health_records", __name__)
+health_service = HealthService()
+
+
+def _patient_id() -> int:
+    return int(get_jwt_identity())
+
+
+@health_records_blueprint.post("/patients/me/reports")
+@role_required("patient")
+def upload_report() -> tuple[Response, int]:
+    if "file" not in request.files:
+        raise ApiError(
+            code="missing_required_fields",
+            message="One or more required fields are missing.",
+            status_code=400,
+            details={"fields": ["file"]},
+        )
+    report = health_service.upload_report(
+        user_id=_patient_id(),
+        file=request.files["file"],
+        fields=request.form.to_dict(),
+    )
+    return success_response({"report": report.to_dict()}, status_code=201)
+
+
+@health_records_blueprint.get("/patients/me/reports")
+@role_required("patient")
+def list_reports() -> tuple[Response, int]:
+    subject_member_id = request.args.get("subject_member_id", type=int)
+    reports = health_service.list_reports(
+        user_id=_patient_id(),
+        subject_member_id=subject_member_id,
+    )
+    return success_response(
+        {"reports": [report.to_dict() for report in reports]}
+    )
+
+
+@health_records_blueprint.get("/patients/me/reports/<int:report_id>")
+@role_required("patient")
+def get_report(report_id: int) -> tuple[Response, int]:
+    report = health_service.get_report(
+        user_id=_patient_id(),
+        report_id=report_id,
+    )
+    return success_response({"report": report.to_dict()})
+
+
+@health_records_blueprint.get("/patients/me/reports/<int:report_id>/download")
+@role_required("patient")
+def download_report(report_id: int):
+    report, path = health_service.get_stored_report_path(
+        user_id=_patient_id(),
+        report_id=report_id,
+    )
+    return send_file(
+        path,
+        mimetype=report.mime_type,
+        as_attachment=True,
+        download_name=report.original_filename,
+    )
+
+
+@health_records_blueprint.delete("/patients/me/reports/<int:report_id>")
+@role_required("patient")
+def delete_report(report_id: int) -> tuple[Response, int]:
+    health_service.delete_report(
+        user_id=_patient_id(),
+        report_id=report_id,
+    )
+    return success_response({"deleted": True})
+
+
+@health_records_blueprint.post("/patients/me/vitals")
+@role_required("patient")
+def create_vital() -> tuple[Response, int]:
+    payload = parse_json_object()
+    vital = health_service.create_vital(
+        user_id=_patient_id(),
+        payload=payload,
+    )
+    return success_response({"vital": vital.to_dict()}, status_code=201)
+
+
+@health_records_blueprint.get("/patients/me/vitals")
+@role_required("patient")
+def list_vitals() -> tuple[Response, int]:
+    subject_member_id = request.args.get("subject_member_id", type=int)
+    vital_type = request.args.get("vital_type")
+    vitals = health_service.list_vitals(
+        user_id=_patient_id(),
+        subject_member_id=subject_member_id,
+        vital_type=vital_type,
+    )
+    return success_response({"vitals": [vital.to_dict() for vital in vitals]})
+
+
+@health_records_blueprint.get("/patients/me/timeline")
+@role_required("patient")
+def timeline() -> tuple[Response, int]:
+    subject_member_id = request.args.get("subject_member_id", type=int)
+    items = health_service.get_timeline(
+        user_id=_patient_id(),
+        subject_member_id=subject_member_id,
+    )
+    return success_response({"timeline": items})

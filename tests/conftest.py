@@ -7,7 +7,7 @@ from app.extensions import db
 
 
 @pytest.fixture
-def app(monkeypatch: pytest.MonkeyPatch) -> Flask:
+def app(monkeypatch: pytest.MonkeyPatch, tmp_path) -> Flask:
     monkeypatch.setenv("SECRET_KEY", "test-secret-for-swasthsetu-tests-only")
     monkeypatch.setenv(
         "DATABASE_URL",
@@ -15,6 +15,7 @@ def app(monkeypatch: pytest.MonkeyPatch) -> Flask:
     )
     monkeypatch.setenv("TEST_DATABASE_URL", "sqlite://")
     test_app = create_app(testing=True)
+    test_app.config["UPLOAD_FOLDER"] = str(tmp_path / "uploads")
 
     from app.utils.auth import role_required
     from app.utils.responses import success_response

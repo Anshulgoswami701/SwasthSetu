@@ -97,6 +97,22 @@ Patient-only endpoints:
 - `PATCH /api/v1/patients/me/family-members/<id>`
 - `DELETE /api/v1/patients/me/family-members/<id>`
 
+## Health records and vitals
+
+Patient-only endpoints:
+
+- `POST /api/v1/patients/me/reports`
+- `GET /api/v1/patients/me/reports`
+- `GET /api/v1/patients/me/reports/<id>`
+- `GET /api/v1/patients/me/reports/<id>/download`
+- `DELETE /api/v1/patients/me/reports/<id>`
+- `POST /api/v1/patients/me/vitals`
+- `GET /api/v1/patients/me/vitals`
+- `GET /api/v1/patients/me/timeline`
+
+Report uploads accept PDF, JPEG, and PNG files up to 10 MB. Stored filenames
+are generated internally and are never returned or accepted as user IDs.
+
 Database schema changes are managed by Flask-Migrate. After changing models,
 create and review a migration, then apply it:
 
