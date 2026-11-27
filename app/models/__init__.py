@@ -7,6 +7,7 @@ from app.models.health import (
     PrescriptionRecord,
     VitalRecord,
 )
+from app.models.appointment import Appointment, AppointmentSlot, DoctorAvailability
 
 __all__ = [
     "User",
@@ -16,6 +17,9 @@ __all__ = [
     "HealthReport",
     "LabAnalysis",
     "LabResult",
+    "DoctorAvailability",
+    "AppointmentSlot",
+    "Appointment",
     "PrescriptionRecord",
     "VitalRecord",
 ]

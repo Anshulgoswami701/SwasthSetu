@@ -126,6 +126,19 @@ schema and include uncertainty plus doctor-guidance text. Invalid JSON,
 provider failures, and unconfigured providers return explicit error responses;
 they do not return success-shaped fallback analysis.
 
+## Appointments
+
+- `POST /api/v1/appointments/doctor/availability` — doctor sets a slot window.
+- `GET /api/v1/appointments/slots?doctor_id=<id>&date=YYYY-MM-DD`
+- `POST /api/v1/appointments` — patient books an active slot.
+- `GET /api/v1/appointments/me`
+- `POST /api/v1/appointments/<id>/cancel`
+- `POST /api/v1/appointments/<id>/reschedule`
+
+Booking locks the slot row for update and deactivates the slot before creating
+the appointment. Patient overlap checks and database uniqueness protect against
+double booking. Conflicts use HTTP 409 with the standard JSON envelope.
+
 Database schema changes are managed by Flask-Migrate. After changing models,
 create and review a migration, then apply it:
 

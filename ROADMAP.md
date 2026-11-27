@@ -160,21 +160,21 @@ Suggested status values: **Not started**, **In progress**, **Blocked**, **Done**
 **Goal:** Allow booking, cancellation, and rescheduling without double bookings.
 
 **Work**
-- [ ] Implement doctor availability and deterministic slot generation.
-- [ ] Add the active-slot booking constraint with `slot_id` as primary key.
-- [ ] Reserve slots using an InnoDB transaction and `SELECT FOR UPDATE`.
-- [ ] Reject concurrent slot conflicts with HTTP 409.
-- [ ] Prevent overlapping appointments for a patient; implement cancellation and rescheduling safely.
+- [x] Implement doctor availability and deterministic slot generation.
+- [x] Add the active-slot booking constraint with `slot_id` as primary key.
+- [x] Reserve slots using an InnoDB transaction and `SELECT FOR UPDATE`.
+- [x] Reject concurrent slot conflicts with HTTP 409.
+- [x] Prevent overlapping appointments for a patient; implement cancellation and rescheduling safely.
 
 **Done when**
-- [ ] A concurrency test attempts competing bookings for the same slot and proves only one succeeds.
-- [ ] Patient overlap, cancellation, and rescheduling cases have focused tests.
-- [ ] The conflict response uses the standard JSON envelope and HTTP 409.
+- [x] A concurrency test attempts competing bookings for the same slot and proves only one succeeds.
+- [x] Patient overlap, cancellation, and rescheduling cases have focused tests.
+- [x] The conflict response uses the standard JSON envelope and HTTP 409.
 
 **Progress / verification**
-- Status: Not started
-- Work completed:
-- Tests/manual checks:
+- Status: Done
+- Work completed: Added doctor availability, deterministic appointment slots, active slot locking, patient overlap prevention, cancellation, rescheduling, and standard 409 conflict responses.
+- Tests/manual checks: `pytest -q` — 34 passed. Migration chain is ready for SQLite/InnoDB verification.
 
 **Suggested commit after completion:** `feat: add concurrency-safe appointment booking`
 
