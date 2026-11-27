@@ -2,7 +2,7 @@ from flask import Flask
 from werkzeug.exceptions import HTTPException
 
 from app.config import load_config
-from app.extensions import db
+from app.extensions import db, jwt, migrate
 from app.utils.errors import ApiError
 from app.utils.responses import error_response
 
@@ -12,10 +12,47 @@ def create_app(*, testing: bool = False) -> Flask:
     app.config.from_mapping(load_config(testing=testing))
     app.config["TESTING"] = testing
     db.init_app(app)
+    jwt.init_app(app)
+    migrate.init_app(app, db)
+
+    from app.models import User
 
     from app.api.health import health_blueprint
+    from app.api.auth import auth_blueprint
+    from app.api.patients import patients_blueprint
 
     app.register_blueprint(health_blueprint, url_prefix="/api/v1")
+    app.register_blueprint(auth_blueprint, url_prefix="/api/v1")
+    app.register_blueprint(patients_blueprint, url_prefix="/api/v1")
+
+    jwt.unauthorized_loader(
+        lambda _reason: error_response(
+            code="authentication_required",
+            message="A valid access token is required.",
+            status_code=401,
+        )
+    )
+    jwt.invalid_token_loader(
+        lambda _reason: error_response(
+            code="invalid_token",
+            message="The access token is invalid.",
+            status_code=401,
+        )
+    )
+    jwt.expired_token_loader(
+        lambda _header, _payload: error_response(
+            code="token_expired",
+            message="The access token has expired.",
+            status_code=401,
+        )
+    )
+    jwt.revoked_token_loader(
+        lambda _header, _payload: error_response(
+            code="token_revoked",
+            message="The access token has been revoked.",
+            status_code=401,
+        )
+    )
 
     @app.errorhandler(ApiError)
     def handle_api_error(error: ApiError):
@@ -34,4 +71,7 @@ def create_app(*, testing: bool = False) -> Flask:
             status_code=error.code or 500,
         )
 
+    from app.cli import register_cli_commands
+
+    register_cli_commands(app)
     return app

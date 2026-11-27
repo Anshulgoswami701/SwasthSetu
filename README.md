@@ -41,6 +41,7 @@ Requirements: Python 3.13 and a running MySQL 8 server.
 
    ```powershell
    .\.venv\Scripts\python.exe -m scripts.check_database --test
+   .\.venv\Scripts\python.exe -m flask --app run.py db upgrade
    .\.venv\Scripts\python.exe run.py
    ```
 
@@ -65,6 +66,44 @@ API routes are registered as Flask Blueprints under `app/api`. Keep business
 logic in `app/services`, database access in `app/repositories`, and SQLAlchemy
 models in `app/models`. Use the shared helpers in `app/utils` for response
 formatting, API errors, and JSON request validation.
+
+## Authentication
+
+- `POST /api/v1/auth/register` creates a patient account. Public registration
+  does not accept a role; doctor/admin accounts cannot be self-created.
+- `POST /api/v1/auth/login` returns a short-lived Bearer access token.
+- `GET /api/v1/auth/me` returns the authenticated account.
+- Privileged accounts are provisioned only from a trusted local shell. The
+  command prompts for a password without echoing it:
+
+  ```powershell
+  .\.venv\Scripts\python.exe -m flask --app run.py create-user --email doctor@example.com --role doctor
+  .\.venv\Scripts\python.exe -m flask --app run.py create-user --email admin@example.com --role admin
+  ```
+
+  Provisioned accounts use the same password policy and hashing as patient
+  accounts. Access-control checks load the current role from the database, not
+  from a client-supplied field or stale JWT role claim.
+
+## Patient profiles
+
+Patient-only endpoints:
+
+- `GET /api/v1/patients/me/profile`
+- `PATCH /api/v1/patients/me/profile`
+- `POST /api/v1/patients/me/family-members`
+- `GET /api/v1/patients/me/family-members`
+- `GET /api/v1/patients/me/family-members/<id>`
+- `PATCH /api/v1/patients/me/family-members/<id>`
+- `DELETE /api/v1/patients/me/family-members/<id>`
+
+Database schema changes are managed by Flask-Migrate. After changing models,
+create and review a migration, then apply it:
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app run.py db migrate -m "describe schema change"
+.\.venv\Scripts\python.exe -m flask --app run.py db upgrade
+```
 
 ## Tests
 

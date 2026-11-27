@@ -1,5 +1,6 @@
 import os
 from collections.abc import Mapping
+from datetime import timedelta
 
 from dotenv import load_dotenv
 
@@ -20,10 +21,13 @@ def load_config(
             f"Missing required configuration: {missing}. "
             "Copy .env.example to .env and set the values."
         )
+    if len(values["SECRET_KEY"]) < 32:
+        raise RuntimeError("SECRET_KEY must be at least 32 characters long.")
 
     return {
         "SECRET_KEY": values["SECRET_KEY"],
         "SQLALCHEMY_DATABASE_URI": values[database_key],
         "SQLALCHEMY_TRACK_MODIFICATIONS": False,
         "SQLALCHEMY_ENGINE_OPTIONS": {"pool_pre_ping": True},
+        "JWT_ACCESS_TOKEN_EXPIRES": timedelta(minutes=15),
     }

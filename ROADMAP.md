@@ -71,20 +71,20 @@ Suggested status values: **Not started**, **In progress**, **Blocked**, **Done**
 **Goal:** Secure patient, doctor, and admin access.
 
 **Work**
-- [ ] Add the user model, password hashing, and database migration/schema setup.
-- [ ] Implement registration/login and JWT issuance/validation.
-- [ ] Enforce patient/doctor/admin role checks at protected endpoints.
-- [ ] Validate inputs and return the standard response envelope.
+- [x] Add the user model, password hashing, and database migration/schema setup.
+- [x] Implement patient registration/login and JWT issuance/validation.
+- [x] Enforce patient/doctor/admin role checks at protected endpoints.
+- [x] Validate inputs and return the standard response envelope.
 
 **Done when**
-- [ ] Tests cover successful/failed login, invalid or expired token, and each relevant role boundary.
-- [ ] Passwords are never stored or returned in plaintext.
-- [ ] A user cannot access another role's protected operation by changing client input.
+- [x] Tests cover successful/failed login, invalid or expired token, and each relevant role boundary.
+- [x] Passwords are never stored or returned in plaintext.
+- [x] A user cannot access another role's protected operation by changing client input.
 
 **Progress / verification**
-- Status: Not started
-- Work completed:
-- Tests/manual checks:
+- Status: Done
+- Work completed: Added user/role model, hashed passwords, auth repository/service, patient-only registration, login and 15-minute JWT, database-backed role guard, protected identity endpoint, trusted CLI provisioning for doctors/admins, and Flask-Migrate initial schema.
+- Tests/manual checks: `pytest -q` — 17 passed, including weak-password rejection, role escalation prevention, duplicate email, login, missing/invalid/expired JWT, patient/doctor role denial, and trusted admin provisioning. `compileall` passed. Generated and applied the initial migration against a temporary SQLite database; verified `users` and `alembic_version` tables, then removed the temporary DB. MySQL migration/connection still requires configured local DB credentials (Phase 0 blocker).
 
 **Suggested commit after completion:** `feat: add JWT authentication and role access`
 
@@ -93,20 +93,20 @@ Suggested status values: **Not started**, **In progress**, **Blocked**, **Done**
 **Goal:** Let a patient manage their own profile and family health-record subjects.
 
 **Work**
-- [ ] Implement patient profile read/update.
-- [ ] Implement family-member create/read/update/delete operations.
-- [ ] Enforce ownership checks for every family-member operation.
-- [ ] Add focused API and repository/service tests.
+- [x] Implement patient profile read/update.
+- [x] Implement family-member create/read/update/delete operations.
+- [x] Enforce ownership checks for every family-member operation.
+- [x] Add focused API and repository/service tests.
 
 **Done when**
-- [ ] Patients can manage only their own profile and family members.
-- [ ] Invalid input and missing records return consistent, tested errors.
-- [ ] Tests include a cross-patient access-denial case.
+- [x] Patients can manage only their own profile and family members.
+- [x] Invalid input and missing records return consistent, tested errors.
+- [x] Tests include a cross-patient access-denial case.
 
 **Progress / verification**
-- Status: Not started
-- Work completed:
-- Tests/manual checks:
+- Status: Done
+- Work completed: Added PatientProfile and FamilyMember models, patient repository/service, patient-only profile and family-member APIs, and a migration.
+- Tests/manual checks: `pytest -q` — 21 passed. Migration chain was applied successfully against a temporary SQLite database.
 
 **Suggested commit after completion:** `feat: add patient profiles and family members`
 
