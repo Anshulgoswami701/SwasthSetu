@@ -93,3 +93,58 @@ class VitalRecord(db.Model):
             "measured_at": self.measured_at.isoformat(),
             "note": self.note,
         }
+
+
+class LabAnalysis(db.Model):
+    __tablename__ = "lab_analyses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    report_id: Mapped[int] = mapped_column(
+        ForeignKey("health_reports.id"),
+        unique=True,
+        nullable=False,
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    summary: Mapped[str] = mapped_column(String(1000), nullable=False)
+    uncertainty: Mapped[str] = mapped_column(String(500), nullable=False)
+    safety_guidance: Mapped[str] = mapped_column(String(500), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "report_id": self.report_id,
+            "status": self.status,
+            "summary": self.summary,
+            "uncertainty": self.uncertainty,
+            "safety_guidance": self.safety_guidance,
+            "created_at": self.created_at.isoformat(),
+        }
+
+
+class LabResult(db.Model):
+    __tablename__ = "lab_results"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    analysis_id: Mapped[int] = mapped_column(
+        ForeignKey("lab_analyses.id"),
+        nullable=False,
+    )
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    value: Mapped[str] = mapped_column(String(100), nullable=False)
+    unit: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    reference_range: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    uncertainty: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "value": self.value,
+            "unit": self.unit,
+            "reference_range": self.reference_range,
+            "uncertain": self.uncertainty,
+        }

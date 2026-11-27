@@ -3,6 +3,7 @@ from flask_jwt_extended import get_jwt_identity
 from werkzeug.wrappers import Response
 
 from app.services.health_service import HealthService
+from app.services.lab_analysis_service import LabAnalysisService
 from app.utils.auth import role_required
 from app.utils.errors import ApiError
 from app.utils.responses import success_response
@@ -10,6 +11,7 @@ from app.utils.validation import parse_json_object
 
 health_records_blueprint = Blueprint("health_records", __name__)
 health_service = HealthService()
+lab_analysis_service = LabAnalysisService()
 
 
 def _patient_id() -> int:
@@ -115,3 +117,28 @@ def timeline() -> tuple[Response, int]:
         subject_member_id=subject_member_id,
     )
     return success_response({"timeline": items})
+
+
+@health_records_blueprint.post("/patients/me/reports/<int:report_id>/analysis")
+@role_required("patient")
+def analyze_report(report_id: int) -> tuple[Response, int]:
+    analysis = lab_analysis_service.analyze_report(
+        user_id=_patient_id(),
+        report_id=report_id,
+    )
+    return success_response(
+        {"analysis": lab_analysis_service.serialize_analysis(analysis)},
+        status_code=201,
+    )
+
+
+@health_records_blueprint.get("/patients/me/reports/<int:report_id>/analysis")
+@role_required("patient")
+def get_report_analysis(report_id: int) -> tuple[Response, int]:
+    analysis = lab_analysis_service.get_analysis(
+        user_id=_patient_id(),
+        report_id=report_id,
+    )
+    return success_response(
+        {"analysis": lab_analysis_service.serialize_analysis(analysis)}
+    )

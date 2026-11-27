@@ -137,21 +137,21 @@ Suggested status values: **Not started**, **In progress**, **Blocked**, **Done**
 **Goal:** Extract report values and present cautious, validated information.
 
 **Work**
-- [ ] Send eligible report content to Gemini through a backend service, never directly from browser code.
-- [ ] Validate and normalize the model output against a strict JSON schema.
-- [ ] Store extracted values with units, reference ranges, and source/report linkage where available.
-- [ ] Mark results as informational, explain uncertainty, and direct users to a doctor; do not diagnose.
-- [ ] Test malformed model output and provider failure handling without returning success-shaped fallbacks.
+- [x] Send eligible report content to Gemini through a backend service, never directly from browser code.
+- [x] Validate and normalize the model output against a strict JSON schema.
+- [x] Store extracted values with units, reference ranges, and source/report linkage where available.
+- [x] Mark results as informational, explain uncertainty, and direct users to a doctor; do not diagnose.
+- [x] Test malformed model output and provider failure handling without returning success-shaped fallbacks.
 
 **Done when**
-- [ ] Invalid or incomplete model output is rejected or surfaced as an explicit analysis failure.
-- [ ] User-facing results do not claim a diagnosis and include the agreed medical-safety guidance.
-- [ ] Tests cover valid output, invalid JSON/schema, and provider error cases.
+- [x] Invalid or incomplete model output is rejected or surfaced as an explicit analysis failure.
+- [x] User-facing results do not claim a diagnosis and include the agreed medical-safety guidance.
+- [x] Tests cover valid output, invalid JSON/schema, and provider error cases.
 
 **Progress / verification**
-- Status: Not started
-- Work completed:
-- Tests/manual checks:
+- Status: Done
+- Work completed: Added a Gemini backend provider, strict JSON/schema normalization, persisted lab analyses/results, analysis GET/POST APIs, and explicit provider/model failure responses.
+- Tests/manual checks: `pytest -q` — 30 passed. Live Gemini access still requires a private API key.
 
 **Suggested commit after completion:** `feat: add validated lab report analysis`
 

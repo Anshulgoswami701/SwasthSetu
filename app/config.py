@@ -35,4 +35,6 @@ def load_config(
             os.path.join(os.getcwd(), "instance", "uploads"),
         ),
         "MAX_CONTENT_LENGTH": 10 * 1024 * 1024,
+        "GEMINI_API_KEY": os.environ.get("GEMINI_API_KEY", ""),
+        "GEMINI_MODEL": os.environ.get("GEMINI_MODEL", "gemini-2.5-flash"),
     }

@@ -113,6 +113,19 @@ Patient-only endpoints:
 Report uploads accept PDF, JPEG, and PNG files up to 10 MB. Stored filenames
 are generated internally and are never returned or accepted as user IDs.
 
+## Lab report analysis
+
+Patient-only analysis endpoints:
+
+- `POST /api/v1/patients/me/reports/<id>/analysis`
+- `GET /api/v1/patients/me/reports/<id>/analysis`
+
+Set `GEMINI_API_KEY` and optionally `GEMINI_MODEL` in `.env`. The provider is
+called only by the Flask backend. Model output must match the strict JSON
+schema and include uncertainty plus doctor-guidance text. Invalid JSON,
+provider failures, and unconfigured providers return explicit error responses;
+they do not return success-shaped fallback analysis.
+
 Database schema changes are managed by Flask-Migrate. After changing models,
 create and review a migration, then apply it:
 

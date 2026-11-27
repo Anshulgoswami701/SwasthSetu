@@ -3,9 +3,12 @@ from io import BytesIO
 from flask import Flask
 from flask.testing import FlaskClient
 from flask_jwt_extended import create_access_token
+import json
 
 from app.extensions import db
 from app.models import FamilyMember, User
+from app.api.health_records import lab_analysis_service
+from app.utils.errors import ApiError
 
 
 def _create_patient(app: Flask, email: str) -> str:
@@ -188,3 +191,128 @@ def test_timeline_returns_empty_list_for_new_patient(
     )
     assert response.status_code == 200
     assert response.json["data"]["timeline"] == []
+
+
+class _ValidLabProvider:
+    def analyze(self, *, mime_type: str, content: bytes) -> str:
+        return json.dumps(
+            {
+                "summary": "Hemoglobin result is reported.",
+                "uncertainty": "Reference interpretation may vary.",
+                "safety_guidance": "Consult a doctor for interpretation.",
+                "results": [
+                    {
+                        "name": "Hemoglobin",
+                        "value": "13.5",
+                        "unit": "g/dL",
+                        "reference_range": "12.0-15.5",
+                        "uncertain": None,
+                    }
+                ],
+            }
+        )
+
+
+class _MalformedLabProvider:
+    def analyze(self, *, mime_type: str, content: bytes) -> str:
+        return '{"summary":"Incomplete"}'
+
+
+class _FailingLabProvider:
+    def analyze(self, *, mime_type: str, content: bytes) -> str:
+        raise ApiError(
+            code="analysis_provider_error",
+            message="Lab analysis provider is unavailable.",
+            status_code=502,
+        )
+
+
+def _upload_pdf(client: FlaskClient, token: str) -> dict:
+    uploaded = client.post(
+        "/api/v1/patients/me/reports",
+        headers=_headers(token),
+        data={
+            "title": "Lab Report",
+            "report_type": "lab",
+            "report_date": "2026-11-20",
+            "file": (BytesIO(b"%PDF-1.4 lab report"), "lab.pdf"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert uploaded.status_code == 201
+    return uploaded.json["data"]["report"]
+
+
+def test_lab_analysis_valid_output_is_stored_and_returned(
+    app: Flask,
+    client: FlaskClient,
+) -> None:
+    token = _create_patient(app, "lab-valid@example.com")
+    report = _upload_pdf(client, token)
+    lab_analysis_service._provider = _ValidLabProvider()
+
+    response = client.post(
+        f"/api/v1/patients/me/reports/{report['id']}/analysis",
+        headers=_headers(token),
+    )
+    assert response.status_code == 201, response.json
+    analysis = response.json["data"]["analysis"]
+    assert analysis["status"] == "completed"
+    assert analysis["results"][0]["name"] == "Hemoglobin"
+    assert "doctor" in analysis["safety_guidance"].lower()
+
+    fetched = client.get(
+        f"/api/v1/patients/me/reports/{report['id']}/analysis",
+        headers=_headers(token),
+    )
+    assert fetched.status_code == 200
+    assert fetched.json["data"]["analysis"]["results"][0]["value"] == "13.5"
+
+
+def test_lab_analysis_rejects_malformed_provider_output(
+    app: Flask,
+    client: FlaskClient,
+) -> None:
+    token = _create_patient(app, "lab-malformed@example.com")
+    report = _upload_pdf(client, token)
+    lab_analysis_service._provider = _MalformedLabProvider()
+
+    response = client.post(
+        f"/api/v1/patients/me/reports/{report['id']}/analysis",
+        headers=_headers(token),
+    )
+    assert response.status_code == 502
+    assert response.json["error"]["code"] == "invalid_model_output"
+
+
+def test_lab_analysis_provider_failure_is_explicit(
+    app: Flask,
+    client: FlaskClient,
+) -> None:
+    token = _create_patient(app, "lab-failure@example.com")
+    report = _upload_pdf(client, token)
+    lab_analysis_service._provider = _FailingLabProvider()
+
+    response = client.post(
+        f"/api/v1/patients/me/reports/{report['id']}/analysis",
+        headers=_headers(token),
+    )
+    assert response.status_code == 502
+    assert response.json["error"]["code"] == "analysis_provider_error"
+
+
+def test_lab_analysis_cannot_be_accessed_across_patients(
+    app: Flask,
+    client: FlaskClient,
+) -> None:
+    owner_token = _create_patient(app, "lab-owner@example.com")
+    other_token = _create_patient(app, "lab-other@example.com")
+    report = _upload_pdf(client, owner_token)
+    lab_analysis_service._provider = _ValidLabProvider()
+
+    denied = client.post(
+        f"/api/v1/patients/me/reports/{report['id']}/analysis",
+        headers=_headers(other_token),
+    )
+    assert denied.status_code == 404
+    assert denied.json["error"]["code"] == "health_report_not_found"
