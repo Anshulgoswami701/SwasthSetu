@@ -29,6 +29,7 @@ def create_app(*, testing: bool = False) -> Flask:
     from app.api.prescriptions import prescriptions_blueprint
     from app.api.doctor_dashboard import doctor_dashboard_blueprint
     from app.api.admin import admin_blueprint
+    from app.api.diabetes_risk import diabetes_risk_blueprint
 
     app.register_blueprint(health_blueprint, url_prefix="/api/v1")
     app.register_blueprint(auth_blueprint, url_prefix="/api/v1")
@@ -38,6 +39,7 @@ def create_app(*, testing: bool = False) -> Flask:
     app.register_blueprint(prescriptions_blueprint, url_prefix="/api/v1")
     app.register_blueprint(doctor_dashboard_blueprint, url_prefix="/api/v1")
     app.register_blueprint(admin_blueprint, url_prefix="/api/v1")
+    app.register_blueprint(diabetes_risk_blueprint, url_prefix="/api/v1")
 
     @app.get("/")
     def index():

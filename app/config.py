@@ -37,4 +37,13 @@ def load_config(
         "MAX_CONTENT_LENGTH": 10 * 1024 * 1024,
         "GEMINI_API_KEY": os.environ.get("GEMINI_API_KEY", ""),
         "GEMINI_MODEL": os.environ.get("GEMINI_MODEL", "gemini-2.5-flash"),
+        "DIABETES_RISK_MODEL_PATH": os.environ.get(
+            "DIABETES_RISK_MODEL_PATH",
+            os.path.join(
+                os.path.dirname(__file__),
+                "ml",
+                "artifacts",
+                "diabetes_risk.joblib",
+            ),
+        ),
     }

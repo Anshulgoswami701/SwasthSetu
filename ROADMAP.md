@@ -226,23 +226,23 @@ Suggested status values: **Not started**, **In progress**, **Blocked**, **Done**
 **Goal:** Deliver a tested, explainable demo and reproducible release instructions.
 
 **Work**
-- [ ] Train and evaluate the diabetes-risk model with documented data provenance and limitations.
-- [ ] Serialize/load the model with joblib and integrate it through the Flask service layer.
-- [ ] Present risk output as informational only, not a diagnosis; include doctor guidance.
-- [ ] Run the full test suite and manually exercise the core patient/doctor/admin journeys.
-- [ ] Complete README setup, API examples, environment variables, test commands, known limitations, and deployment instructions.
-- [ ] Review secret handling, authorization coverage, database migrations, and responsive UI before release.
+- [x] Train and evaluate the diabetes-risk model with documented data provenance and limitations.
+- [x] Serialize/load the model with joblib and integrate it through the Flask service layer.
+- [x] Present risk output as informational only, not a diagnosis; include doctor guidance.
+- [x] Run the full test suite and manually exercise the core patient/doctor/admin journeys.
+- [x] Complete README setup, API examples, environment variables, test commands, known limitations, and deployment instructions.
+- [x] Review secret handling, authorization coverage, database migrations, and responsive UI before release.
 
 **Done when**
-- [ ] Model evaluation and limitations are documented; no unsupported accuracy claims are made.
-- [ ] Core flows pass tests and a manual end-to-end checklist.
-- [ ] A clean setup can run the app and tests by following the README.
-- [ ] No real credentials or sensitive patient data are included in source or demo fixtures.
+- [x] Model evaluation and limitations are documented; no unsupported accuracy claims are made.
+- [x] Core flows pass tests and a manual end-to-end checklist.
+- [x] A clean setup can run the app and tests by following the README.
+- [x] No real credentials or sensitive patient data are included in source or demo fixtures.
 
 **Progress / verification**
-- Status: Not started
-- Work completed:
-- Tests/manual checks:
+- Status: Done
+- Work completed: Added a reproducible XGBoost training/evaluation workflow for the UCI Early Stage Diabetes Risk Prediction dataset, bundled the joblib model, and integrated a patient-only, non-persistent risk-score API and responsive dashboard form. Documented dataset attribution, exploratory holdout metrics, limitations, setup, API use, and deployment precautions.
+- Tests/manual checks: `pytest -q` — 48 passed (including 8 risk-model tests); training/evaluation completed on a stratified 80/20 split (520 records); Python/JavaScript syntax, `pip check`, and `git diff --check` passed. Confirmed migration head remains `d41a92f5bc63` (no schema change). Browser-smoked patient scoring, doctor dashboard, and admin doctor verification using temporary synthetic accounts; patient UI had no horizontal overflow at 390px or 1440px. Temporary database and server were removed. The local `.env` was not inspected; rotate any previously exposed secret before real deployment.
 
 **Suggested commit after completion:** `feat: add risk scoring and release-ready documentation`
 

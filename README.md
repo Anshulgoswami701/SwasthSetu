@@ -191,6 +191,87 @@ appointment; family-member records are not included. The responsive web
 dashboard supports doctor appointment/history views and admin verification.
 It exposes accessible loading, empty, pending-verification, and error states.
 
+## Diabetes screening-pattern estimate
+
+The patient dashboard offers an optional, non-diagnostic score based on age
+and symptom answers. The authenticated endpoint is
+`POST /api/v1/patients/me/diabetes-risk`; only patient accounts can use it.
+Answers and results are processed for the request and are not stored.
+
+The XGBoost pipeline uses the UCI Machine Learning Repository's **Early Stage
+Diabetes Risk Prediction** dataset (520 survey records collected at one
+hospital in Sylhet, Bangladesh). Dataset citation: UCI Machine Learning
+Repository (2020), https://doi.org/10.24432/C5VG8H. The dataset is licensed
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The source CSV
+is not included in this repository; local training data is kept under the
+ignored `data/` directory. Gender is excluded from the model inputs.
+
+To reproduce training from the repository root in PowerShell:
+
+```powershell
+New-Item -ItemType Directory -Force .\data\raw | Out-Null
+Invoke-WebRequest `
+  -Uri "https://archive.ics.uci.edu/static/public/529/early+stage+diabetes+risk+prediction+dataset.zip" `
+  -OutFile .\data\raw\uci-diabetes-529.zip
+Expand-Archive .\data\raw\uci-diabetes-529.zip -DestinationPath .\data\raw -Force
+.\.venv\Scripts\python.exe -m app.ml.train_diabetes_risk `
+  --data .\data\raw\diabetes_data_upload.csv
+```
+
+The command performs a stratified 80/20 holdout split with a fixed seed,
+reports balanced accuracy, positive-class precision/recall, negative-class
+specificity, ROC AUC, and the confusion matrix, then serializes the fitted
+pipeline and evaluation metadata with joblib to
+`app/ml/artifacts/diabetes_risk.joblib`. The application loads that bundled
+artifact by default. `DIABETES_RISK_MODEL_PATH` can point to a trusted local
+artifact; never load a model file from an untrusted source because joblib files
+are executable serialized objects.
+
+For the bundled run (scikit-learn 1.7.2, XGBoost 3.1.3), the 104-row holdout
+produced balanced accuracy 0.9844, positive-class precision 1.0000, recall
+0.9688, negative-class specificity 1.0000, and ROC AUC 1.0000 (40 true
+negatives, 0 false positives, 2 false negatives, 62 true positives). These
+are exploratory statistics from one small split, not clinical performance;
+the unusually high values do not establish validity or generalizability.
+
+Example request (replace the token and answer fields with the patient's own
+answers):
+
+```http
+POST /api/v1/patients/me/diabetes-risk
+Authorization: Bearer <patient-access-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "age": 42,
+  "polyuria": true,
+  "polydipsia": true,
+  "sudden_weight_loss": false,
+  "weakness": true,
+  "polyphagia": false,
+  "genital_thrush": false,
+  "visual_blurring": false,
+  "itching": true,
+  "irritability": false,
+  "delayed_healing": false,
+  "partial_paresis": false,
+  "muscle_stiffness": true,
+  "alopecia": false,
+  "obesity": false
+}
+```
+
+The result is an uncalibrated model score for the survey's positive label, not
+a probability of having diabetes, diagnosis, or treatment advice. A small,
+single-hospital survey and one held-out split do not establish clinical
+validity, generalizability, or fairness; symptoms and labels may reflect
+survey/population bias. Do not use this demo for screening decisions or
+treatment. Users with concerns should consult a licensed healthcare
+professional. The model's reported holdout metrics are exploratory only and
+must not be presented as clinical performance.
+
 Database schema changes are managed by Flask-Migrate. After changing models,
 create and review a migration, then apply it:
 
@@ -213,3 +294,19 @@ database:
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.check_database --test
 ```
+
+## Environment and deployment notes
+
+- Required: `SECRET_KEY`, `DATABASE_URL`, and `TEST_DATABASE_URL`.
+- Optional integrations: `GEMINI_API_KEY` and `GEMINI_MODEL` for lab analysis
+  and prescription digitization; `DIABETES_RISK_MODEL_PATH` to override the
+  bundled model path. Set `FLASK_DEBUG=false` outside local development.
+- Never commit `.env`, downloaded training data, access tokens, or real patient
+  records. Rotate any secret that has been exposed.
+- The Flask development server is for local development only. For deployment,
+  use a production WSGI server behind HTTPS, configure production secrets and
+  least-privilege database credentials, use private durable storage for
+  uploads, and establish backups, monitoring, and incident-response procedures.
+- This project is a demo, not a medical device or a production-ready
+  healthcare service. Complete a qualified security, privacy, and regulatory
+  review before using real patient data.

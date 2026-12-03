@@ -181,6 +181,15 @@ input {
     font: inherit;
 }
 
+select {
+    min-height: 46px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+    background: var(--white);
+    font: inherit;
+}
+
 .form-message { min-height: 20px; margin: 0; color: var(--muted); font-size: 14px; }
 
 .dashboard-shell {
@@ -247,6 +256,23 @@ input {
 .history-panel { display: grid; gap: 12px; }
 .history-panel h4, .history-panel h5 { margin: 8px 0; }
 .history-panel p { overflow-wrap: anywhere; }
+.risk-form { display: grid; gap: 16px; }
+.risk-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+}
+.risk-disclaimer { margin: 0; line-height: 1.6; }
+.risk-result {
+    display: grid;
+    gap: 8px;
+    margin-top: 16px;
+    border-left: 4px solid var(--green);
+    padding: 12px 16px;
+    background: var(--mint);
+}
+.risk-result:empty { display: none; }
+.risk-result h3, .risk-result p { margin: 0; line-height: 1.6; }
 .empty-state { margin: 0; color: var(--muted); }
 .button:disabled { cursor: wait; opacity: 0.65; }
 

@@ -14,6 +14,23 @@ const dashboardContent = document.querySelector("#dashboard-content");
 const navActions = document.querySelector("#nav-actions");
 let authMode = "login";
 
+const riskFields = [
+    ["polyuria", "Frequent urination"],
+    ["polydipsia", "Excessive thirst"],
+    ["sudden_weight_loss", "Sudden weight loss"],
+    ["weakness", "Weakness"],
+    ["polyphagia", "Increased hunger"],
+    ["genital_thrush", "Genital thrush"],
+    ["visual_blurring", "Blurred vision"],
+    ["itching", "Itching"],
+    ["irritability", "Irritability"],
+    ["delayed_healing", "Delayed healing"],
+    ["partial_paresis", "Partial weakness or reduced movement"],
+    ["muscle_stiffness", "Muscle stiffness"],
+    ["alopecia", "Hair loss"],
+    ["obesity", "Obesity"],
+];
+
 function accessToken() {
     return localStorage.getItem("swasthsetu_access_token");
 }
@@ -77,6 +94,113 @@ function renderMetrics(metrics) {
         addText(card, "strong", String(value), "metric-value");
         dashboardMetrics.append(card);
     }
+}
+
+function renderPatientRiskAssessment() {
+    dashboardContent.replaceChildren();
+    const section = document.createElement("section");
+    section.className = "dashboard-section";
+    addText(section, "h2", "Diabetes screening-pattern score");
+    addText(
+        section,
+        "p",
+        "Answer for yourself. This informational assessment is not saved.",
+        "muted-text",
+    );
+    addText(
+        section,
+        "p",
+        "The model was trained on a small survey dataset and does not diagnose diabetes or estimate a calibrated probability. Do not use the score to make treatment decisions.",
+        "risk-disclaimer",
+    );
+
+    const form = document.createElement("form");
+    form.className = "risk-form";
+    const ageLabel = document.createElement("label");
+    ageLabel.append(document.createTextNode("Age"));
+    const ageInput = document.createElement("input");
+    ageInput.name = "age";
+    ageInput.type = "number";
+    ageInput.min = "16";
+    ageInput.max = "90";
+    ageInput.required = true;
+    ageInput.inputMode = "numeric";
+    ageLabel.append(ageInput);
+    form.append(ageLabel);
+
+    const fields = document.createElement("div");
+    fields.className = "risk-fields";
+    const inputs = new Map();
+    for (const [name, labelText] of riskFields) {
+        const label = document.createElement("label");
+        label.append(document.createTextNode(labelText));
+        const select = document.createElement("select");
+        select.name = name;
+        select.required = true;
+        const prompt = document.createElement("option");
+        prompt.value = "";
+        prompt.textContent = "Choose an answer";
+        const yes = document.createElement("option");
+        yes.value = "yes";
+        yes.textContent = "Yes";
+        const no = document.createElement("option");
+        no.value = "no";
+        no.textContent = "No";
+        select.append(prompt, yes, no);
+        label.append(select);
+        fields.append(label);
+        inputs.set(name, select);
+    }
+    form.append(fields);
+
+    const submit = document.createElement("button");
+    submit.className = "button button-primary";
+    submit.type = "submit";
+    submit.textContent = "Calculate informational score";
+    form.append(submit);
+
+    const result = document.createElement("div");
+    result.className = "risk-result";
+    result.setAttribute("aria-live", "polite");
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const payload = {age: Number(ageInput.value)};
+        for (const [name, select] of inputs) {
+            payload[name] = select.value === "yes";
+        }
+        submit.disabled = true;
+        result.replaceChildren();
+        addText(result, "p", "Calculating the informational score...", "muted-text");
+        try {
+            const response = await apiRequest(
+                "/api/v1/patients/me/diabetes-risk",
+                {method: "POST", body: JSON.stringify(payload)},
+            );
+            const assessment = response.assessment;
+            result.replaceChildren();
+            addText(
+                result,
+                "h3",
+                `Model score (not a probability): ${assessment.model_score_percent}%`,
+            );
+            addText(result, "p", assessment.disclaimer);
+            addText(result, "p", assessment.guidance);
+            addText(
+                result,
+                "p",
+                "This assessment was not saved to your account.",
+                "muted-text",
+            );
+        } catch (error) {
+            result.replaceChildren();
+            const message = addText(result, "p", error.message, "dashboard-error");
+            message.setAttribute("role", "alert");
+        } finally {
+            submit.disabled = false;
+        }
+    });
+    section.append(form, result);
+    dashboardContent.append(section);
 }
 
 function renderDoctorAppointments(appointments) {
@@ -267,15 +391,20 @@ async function showDashboard(user) {
     dashboard.hidden = true;
     dashboardContent.replaceChildren();
     dashboardMetrics.replaceChildren();
-    if (user.role === "patient") {
-        apiStatus.textContent = "Patient signed in.";
-        return;
-    }
-
     dashboard.hidden = false;
     navActions.hidden = true;
     document.querySelector(".hero").hidden = true;
-    if (user.role === "doctor") {
+    if (user.role === "patient") {
+        dashboardRole.textContent = "Patient workspace";
+        dashboardTitle.textContent = "Your health information";
+        dashboardSubtitle.textContent =
+            "Optional, informational screening-pattern estimate for your own health.";
+        setDashboardStatus(
+            "Your answers are processed for this request only and are not saved.",
+            "info",
+        );
+        renderPatientRiskAssessment();
+    } else if (user.role === "doctor") {
         dashboardRole.textContent = "Doctor workspace";
         dashboardTitle.textContent = "Today's care";
         dashboardSubtitle.textContent = "Appointments and patient history for your care visits.";
