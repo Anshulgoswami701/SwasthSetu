@@ -16,6 +16,22 @@ PrescriptionOwner = Literal["patient_id", "doctor_id"]
 
 
 class PrescriptionRepository:
+    def list_extracted_drafts(self, user_id: int) -> list[PrescriptionRecord]:
+        return list(
+            db.session.scalars(
+                select(PrescriptionRecord)
+                .where(
+                    PrescriptionRecord.user_id == user_id,
+                    PrescriptionRecord.status == "extracted_draft",
+                    PrescriptionRecord.subject_member_id.is_(None),
+                )
+                .order_by(
+                    PrescriptionRecord.prescription_date.desc(),
+                    PrescriptionRecord.id.desc(),
+                )
+            )
+        )
+
     def get_extracted_draft_for_report(
         self,
         *,

@@ -17,6 +17,19 @@ class AppointmentConflictError(Exception):
 
 
 class AppointmentRepository:
+    def list_verified_active_doctors(self) -> list[User]:
+        return list(
+            db.session.scalars(
+                select(User)
+                .where(
+                    User.role == "doctor",
+                    User.is_verified.is_(True),
+                    User.is_active.is_(True),
+                )
+                .order_by(User.email)
+            )
+        )
+
     def add_availability(self, availability: DoctorAvailability) -> DoctorAvailability:
         db.session.add(availability)
         try:
@@ -74,6 +87,7 @@ class AppointmentRepository:
                     AppointmentSlot.is_active.is_(True),
                     User.role == "doctor",
                     User.is_verified.is_(True),
+                    User.is_active.is_(True),
                     AppointmentSlot.slot_start >= day_start,
                     AppointmentSlot.slot_start <= day_end,
                 )
@@ -88,6 +102,7 @@ class AppointmentRepository:
                     User.id == doctor_id,
                     User.role == "doctor",
                     User.is_verified.is_(True),
+                    User.is_active.is_(True),
                 )
             )
             is not None

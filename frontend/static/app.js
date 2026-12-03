@@ -363,6 +363,567 @@ async function downloadReportFile(reportId, filename) {
     window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
 
+function formatAppointmentDateTime(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+        ? value
+        : date.toLocaleString([], {dateStyle: "medium", timeStyle: "short"});
+}
+
+function createAppointmentSlotSearch(doctors, actionLabel, onChooseSlot) {
+    const element = document.createElement("div");
+    element.className = "appointment-slot-search";
+    const form = document.createElement("form");
+    form.className = "portal-form portal-grid";
+    const doctorSelect = appendPortalSelect(
+        form,
+        "Verified doctor",
+        "doctor_id",
+        [
+            {value: "", label: "Choose a verified doctor"},
+            ...doctors.map((doctor) => ({
+                value: String(doctor.id),
+                label: doctor.email,
+            })),
+        ],
+    );
+    const dateInput = appendPortalField(
+        form,
+        "Appointment date",
+        "date",
+        {type: "date", required: true},
+    );
+    dateInput.min = localDateString();
+    dateInput.value = localDateString();
+    dateInput.addEventListener("focus", () => {
+        dateInput.min = localDateString();
+    });
+    const searchButton = document.createElement("button");
+    searchButton.className = "button button-secondary";
+    searchButton.type = "submit";
+    searchButton.textContent = "Find available times";
+    searchButton.disabled = doctors.length === 0;
+    form.append(searchButton);
+    const message = createPortalMessage(element);
+    const results = document.createElement("div");
+    results.className = "record-list";
+    appendEmptyState(
+        results,
+        doctors.length
+            ? "Choose a doctor and date to see available times."
+            : "No verified doctors are available right now.",
+    );
+    element.append(form, message, results);
+
+    async function search(showValidation = false) {
+        if (!doctorSelect.value || !dateInput.value) {
+            if (showValidation) {
+                form.reportValidity();
+            }
+            return;
+        }
+        searchButton.disabled = true;
+        results.replaceChildren();
+        appendEmptyState(results, "Loading available times...");
+        setPortalMessage(message, "Checking the selected doctor's schedule...");
+        const query = new URLSearchParams({
+            doctor_id: doctorSelect.value,
+            date: dateInput.value,
+        });
+        try {
+            const result = await apiRequest(
+                `/api/v1/appointments/slots?${query}`,
+            );
+            results.replaceChildren();
+            if (!result.slots.length) {
+                appendEmptyState(results, "No available times for this date.");
+                setPortalMessage(message, "Schedule search complete.");
+                return;
+            }
+            for (const slot of result.slots) {
+                const card = document.createElement("article");
+                card.className = "record-card appointment-slot-card";
+                addText(
+                    card,
+                    "p",
+                    `${formatAppointmentDateTime(slot.slot_start)} – ${new Date(slot.slot_end).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}`,
+                    "appointment-time",
+                );
+                const choose = document.createElement("button");
+                choose.className = "button button-primary";
+                choose.type = "button";
+                choose.textContent = actionLabel;
+                choose.addEventListener("click", async () => {
+                    choose.disabled = true;
+                    try {
+                        await onChooseSlot(slot);
+                    } catch (error) {
+                        await search();
+                        setPortalMessage(message, error.message, true);
+                        choose.disabled = false;
+                    }
+                });
+                card.append(choose);
+                results.append(card);
+            }
+            setPortalMessage(message, "Available times loaded.");
+        } catch (error) {
+            results.replaceChildren();
+            const errorMessage = addText(
+                results,
+                "p",
+                error.message,
+                "dashboard-error",
+            );
+            errorMessage.setAttribute("role", "alert");
+            setPortalMessage(message, error.message, true);
+        } finally {
+            searchButton.disabled = doctors.length === 0;
+        }
+    }
+
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        void search(true);
+    });
+
+    function setDoctors(availableDoctors) {
+        doctors = availableDoctors;
+        doctorSelect.replaceChildren();
+        const prompt = document.createElement("option");
+        prompt.value = "";
+        prompt.textContent = "Choose a verified doctor";
+        doctorSelect.append(prompt);
+        for (const doctor of doctors) {
+            const option = document.createElement("option");
+            option.value = String(doctor.id);
+            option.textContent = doctor.email;
+            doctorSelect.append(option);
+        }
+        searchButton.disabled = doctors.length === 0;
+        results.replaceChildren();
+        appendEmptyState(
+            results,
+            doctors.length
+                ? "Choose a doctor and date to see available times."
+                : "No verified doctors are available right now.",
+        );
+    }
+
+    return {
+        element,
+        search,
+        setDoctors,
+        setMessage: (text, isError = false) =>
+            setPortalMessage(message, text, isError),
+    };
+}
+
+function createPatientAppointmentsSection() {
+    let doctors = [];
+    const section = createPortalSection(
+        "Appointments",
+        "Choose a verified doctor to view real available times, then manage your booked visits.",
+    );
+    const appointmentMessage = createPortalMessage(section);
+    const search = createAppointmentSlotSearch(
+        [],
+        "Book this time",
+        async (slot) => {
+            setPortalMessage(appointmentMessage, "Booking appointment...");
+            try {
+                await apiRequest("/api/v1/appointments", {
+                    method: "POST",
+                    body: JSON.stringify({slot_id: slot.id}),
+                });
+                await refreshAppointments();
+                await search.search();
+                setPortalMessage(appointmentMessage, "Appointment booked.");
+                search.setMessage("Appointment booked.");
+            } catch (error) {
+                setPortalMessage(appointmentMessage, error.message, true);
+                throw error;
+            }
+        },
+    );
+    section.append(search.element);
+    const listSection = document.createElement("div");
+    listSection.className = "record-list";
+    const listHeading = document.createElement("h3");
+    listHeading.textContent = "Your appointments";
+    section.append(listHeading, listSection);
+
+    async function refreshAppointments() {
+        listSection.replaceChildren();
+        appendEmptyState(listSection, "Loading your appointments...");
+        try {
+            const result = await apiRequest("/api/v1/appointments/me");
+            listSection.replaceChildren();
+            if (!result.appointments.length) {
+                appendEmptyState(listSection, "You have no appointments yet.");
+                return;
+            }
+            const doctorById = new Map(
+                doctors.map((doctor) => [doctor.id, doctor]),
+            );
+            for (const appointment of result.appointments) {
+                const card = document.createElement("article");
+                card.className = "record-card appointment-card";
+                addText(
+                    card,
+                    "h3",
+                    doctorById.get(appointment.doctor_id)?.email
+                        || `Doctor account #${appointment.doctor_id}`,
+                );
+                const status = addText(
+                    card,
+                    "span",
+                    appointment.status === "booked" ? "Booked" : "Cancelled",
+                    `appointment-status appointment-status-${appointment.status}`,
+                );
+                status.setAttribute("aria-label", `Appointment ${appointment.status}`);
+                if (appointment.slot) {
+                    addText(
+                        card,
+                        "p",
+                        formatAppointmentDateTime(appointment.slot.slot_start),
+                        "appointment-time",
+                    );
+                } else {
+                    addText(card, "p", "This appointment has been cancelled.", "muted-text");
+                }
+
+                if (appointment.status === "booked") {
+                    const actions = document.createElement("div");
+                    actions.className = "record-actions";
+                    const cancel = document.createElement("button");
+                    cancel.className = "button button-danger";
+                    cancel.type = "button";
+                    cancel.textContent = "Cancel appointment";
+                    cancel.addEventListener("click", async () => {
+                        if (!window.confirm("Cancel this appointment?")) {
+                            return;
+                        }
+                        cancel.disabled = true;
+                        try {
+                            await apiRequest(
+                                `/api/v1/appointments/${appointment.id}/cancel`,
+                                {method: "POST"},
+                            );
+                            await refreshAppointments();
+                            await search.search();
+                            setPortalMessage(appointmentMessage, "Appointment cancelled.");
+                            search.setMessage("Appointment cancelled.");
+                        } catch (error) {
+                            await refreshAppointments();
+                            setPortalMessage(appointmentMessage, error.message, true);
+                            search.setMessage(error.message, true);
+                            cancel.disabled = false;
+                        }
+                    });
+                    const reschedule = document.createElement("button");
+                    reschedule.className = "button button-secondary";
+                    reschedule.type = "button";
+                    reschedule.textContent = "Reschedule";
+                    let reschedulePanel = null;
+                    reschedule.addEventListener("click", () => {
+                        if (reschedulePanel) {
+                            reschedulePanel.remove();
+                            reschedulePanel = null;
+                            reschedule.textContent = "Reschedule";
+                            return;
+                        }
+                        reschedulePanel = document.createElement("div");
+                        reschedulePanel.className = "appointment-reschedule";
+                        const slotSearch = createAppointmentSlotSearch(
+                            doctors,
+                            "Move appointment here",
+                            async (slot) => {
+                                setPortalMessage(appointmentMessage, "Rescheduling appointment...");
+                                try {
+                                    await apiRequest(
+                                        `/api/v1/appointments/${appointment.id}/reschedule`,
+                                        {
+                                            method: "POST",
+                                            body: JSON.stringify({slot_id: slot.id}),
+                                        },
+                                    );
+                                    await refreshAppointments();
+                                    await slotSearch.search();
+                                    setPortalMessage(
+                                        appointmentMessage,
+                                        "Appointment rescheduled.",
+                                    );
+                                    slotSearch.setMessage("Appointment rescheduled.");
+                                } catch (error) {
+                                    await refreshAppointments();
+                                    setPortalMessage(appointmentMessage, error.message, true);
+                                    throw error;
+                                }
+                            },
+                        );
+                        reschedulePanel.append(slotSearch.element);
+                        card.append(reschedulePanel);
+                        reschedule.textContent = "Close rescheduling";
+                    });
+                    actions.append(cancel, reschedule);
+                    card.append(actions);
+                }
+                listSection.append(card);
+            }
+        } catch (error) {
+            listSection.replaceChildren();
+            const message = addText(
+                listSection,
+                "p",
+                error.message,
+                "dashboard-error",
+            );
+            message.setAttribute("role", "alert");
+        }
+    }
+
+    return {
+        section,
+        refresh: refreshAppointments,
+        setDoctors: (availableDoctors) => {
+            doctors = availableDoctors;
+            search.setDoctors(availableDoctors);
+            setPortalMessage(
+                appointmentMessage,
+                availableDoctors.length
+                    ? "Verified doctor directory loaded."
+                    : "No verified doctors are available right now.",
+            );
+            return refreshAppointments();
+        },
+        setDirectoryError: (error) => {
+            search.setMessage(error.message, true);
+            setPortalMessage(appointmentMessage, error.message, true);
+        },
+    };
+}
+
+function createPatientPrescriptionsSection() {
+    const section = createPortalSection(
+        "Prescriptions",
+        "Doctor-issued prescriptions and extracted drafts are shown in separate sections.",
+    );
+    const message = createPortalMessage(section);
+    const issuedSection = document.createElement("section");
+    issuedSection.className = "prescription-list-section";
+    addText(issuedSection, "h3", "Doctor-issued prescriptions");
+    const issuedList = document.createElement("div");
+    issuedList.className = "record-list";
+    issuedSection.append(issuedList);
+    const draftsSection = document.createElement("section");
+    draftsSection.className = "prescription-list-section";
+    addText(draftsSection, "h3", "Extracted drafts to review");
+    addText(
+        draftsSection,
+        "p",
+        "Extracted text may be incomplete or incorrect. Drafts are not prescriptions or treatment instructions; confirm them with a clinician.",
+        "prescription-warning",
+    );
+    const draftList = document.createElement("div");
+    draftList.className = "record-list";
+    draftsSection.append(draftList);
+    section.append(issuedSection, draftsSection);
+
+    function renderIssuedPrescriptions(prescriptions) {
+        issuedList.replaceChildren();
+        if (!prescriptions.length) {
+            appendEmptyState(issuedList, "No doctor-issued prescriptions yet.");
+            return;
+        }
+        for (const prescription of prescriptions) {
+            const card = document.createElement("article");
+            card.className = "record-card";
+            addText(card, "span", "Doctor-issued", "prescription-status prescription-status-issued");
+            addText(card, "h4", `Prescription #${prescription.id}`);
+            addText(
+                card,
+                "p",
+                `Doctor account #${prescription.doctor_id} · Appointment #${prescription.appointment_id} · ${formatRecordDate(prescription.issued_at)}`,
+                "muted-text",
+            );
+            const detailButton = document.createElement("button");
+            detailButton.className = "button button-secondary";
+            detailButton.type = "button";
+            detailButton.textContent = "View prescription details";
+            const details = document.createElement("div");
+            details.className = "record-detail";
+            details.hidden = true;
+            detailButton.addEventListener("click", async () => {
+                if (!details.hidden) {
+                    details.hidden = true;
+                    detailButton.textContent = "View prescription details";
+                    return;
+                }
+                detailButton.disabled = true;
+                detailButton.textContent = "Loading details...";
+                details.replaceChildren();
+                addText(details, "p", "Loading prescription...", "muted-text");
+                try {
+                    const result = await apiRequest(
+                        `/api/v1/patients/me/prescriptions/${prescription.id}`,
+                    );
+                    details.replaceChildren();
+                    addText(details, "h5", "Issued medication");
+                    for (const medicine of result.prescription.medicines) {
+                        addText(
+                            details,
+                            "p",
+                            `${medicine.medicine} · ${medicine.dose} · ${medicine.frequency}`,
+                        );
+                    }
+                    details.hidden = false;
+                    detailButton.textContent = "Hide prescription details";
+                } catch (error) {
+                    details.replaceChildren();
+                    const errorMessage = addText(
+                        details,
+                        "p",
+                        error.message,
+                        "dashboard-error",
+                    );
+                    errorMessage.setAttribute("role", "alert");
+                    details.hidden = false;
+                    detailButton.textContent = "Retry prescription details";
+                } finally {
+                    detailButton.disabled = false;
+                }
+            });
+            card.append(detailButton, details);
+            issuedList.append(card);
+        }
+    }
+
+    function renderPrescriptionDrafts(drafts) {
+        draftList.replaceChildren();
+        if (!drafts.length) {
+            appendEmptyState(draftList, "No extracted drafts to review.");
+            return;
+        }
+        for (const draft of drafts) {
+            const card = document.createElement("article");
+            card.className = "record-card prescription-draft";
+            addText(
+                card,
+                "span",
+                "Extracted draft · not doctor-issued",
+                "prescription-status prescription-status-draft",
+            );
+            addText(card, "h4", draft.title);
+            const draftSource = draft.source_report_id
+                ? `Source report #${draft.source_report_id}`
+                : "No source report attached";
+            addText(
+                card,
+                "p",
+                `${draftSource} · ${draft.prescription_date}`,
+                "muted-text",
+            );
+            const form = document.createElement("form");
+            form.className = "portal-form draft-medicine-form";
+            const medicineRows = [];
+            for (const medicine of draft.medicines) {
+                const row = document.createElement("div");
+                row.className = "medicine-editor-row";
+                const medicineInput = appendPortalField(
+                    row,
+                    "Medicine",
+                    "medicine",
+                    {maxLength: 150, required: true},
+                );
+                medicineInput.value = medicine.medicine;
+                const doseInput = appendPortalField(
+                    row,
+                    "Dose",
+                    "dose",
+                    {maxLength: 100, required: true},
+                );
+                doseInput.value = medicine.dose;
+                const frequencyInput = appendPortalField(
+                    row,
+                    "Frequency",
+                    "frequency",
+                    {maxLength: 100, required: true},
+                );
+                frequencyInput.value = medicine.frequency;
+                form.append(row);
+                medicineRows.push({medicineInput, doseInput, frequencyInput});
+            }
+            const save = document.createElement("button");
+            save.className = "button button-secondary";
+            save.type = "submit";
+            save.textContent = "Save draft review";
+            form.append(save);
+            const draftMessage = createPortalMessage(card);
+            form.addEventListener("submit", async (event) => {
+                event.preventDefault();
+                save.disabled = true;
+                setPortalMessage(draftMessage, "Saving draft changes...");
+                const medicines = medicineRows.map((row) => ({
+                    medicine: row.medicineInput.value.trim(),
+                    dose: row.doseInput.value.trim(),
+                    frequency: row.frequencyInput.value.trim(),
+                }));
+                try {
+                    const result = await apiRequest(
+                        `/api/v1/patients/me/prescription-drafts/${draft.id}`,
+                        {
+                            method: "PATCH",
+                            body: JSON.stringify({medicines}),
+                        },
+                    );
+                    result.prescription.medicines.forEach((medicine, index) => {
+                        medicineRows[index].medicineInput.value = medicine.medicine;
+                        medicineRows[index].doseInput.value = medicine.dose;
+                        medicineRows[index].frequencyInput.value = medicine.frequency;
+                    });
+                    setPortalMessage(
+                        draftMessage,
+                        "Draft saved. It is still not a doctor-issued prescription.",
+                    );
+                } catch (error) {
+                    setPortalMessage(draftMessage, error.message, true);
+                } finally {
+                    save.disabled = false;
+                }
+            });
+            card.append(form);
+            draftList.append(card);
+        }
+    }
+
+    async function refresh() {
+        setPortalMessage(message, "Loading prescriptions...");
+        try {
+            const [issued, drafts] = await Promise.all([
+                apiRequest("/api/v1/patients/me/prescriptions"),
+                apiRequest("/api/v1/patients/me/prescription-drafts"),
+            ]);
+            renderIssuedPrescriptions(issued.prescriptions);
+            renderPrescriptionDrafts(drafts.prescription_drafts);
+            setPortalMessage(message, "Prescription information loaded.");
+        } catch (error) {
+            issuedList.replaceChildren();
+            draftList.replaceChildren();
+            const errorMessage = addText(
+                issuedList,
+                "p",
+                error.message,
+                "dashboard-error",
+            );
+            errorMessage.setAttribute("role", "alert");
+            setPortalMessage(message, error.message, true);
+        }
+    }
+
+    return {section, refresh};
+}
+
 async function loadPatientPortal() {
     dashboardContent.replaceChildren();
     setDashboardStatus("Loading your profile and health records...", "info", true);
@@ -677,6 +1238,8 @@ async function loadPatientPortal() {
         void refreshRecordData();
     });
 
+    const appointmentPortal = createPatientAppointmentsSection();
+    const prescriptionPortal = createPatientPrescriptionsSection();
     const reportSection = createPortalSection(
         "Reports",
         "Upload PDF, JPEG, or PNG files up to 10 MB. Use synthetic demo documents only; do not upload real personal health records.",
@@ -782,6 +1345,39 @@ async function loadPatientPortal() {
             );
             const actions = document.createElement("div");
             actions.className = "record-actions";
+            if (
+                !report.subject_member_id
+                && report.report_type === "prescription"
+                && ["image/jpeg", "image/png"].includes(report.mime_type)
+            ) {
+                const extractButton = document.createElement("button");
+                extractButton.className = "button button-secondary";
+                extractButton.type = "button";
+                extractButton.textContent = "Extract draft for review";
+                extractButton.addEventListener("click", async () => {
+                    extractButton.disabled = true;
+                    setPortalMessage(
+                        reportMessage,
+                        "Reading the prescription image. The result will remain a draft.",
+                    );
+                    try {
+                        await apiRequest(
+                            `/api/v1/patients/me/reports/${report.id}/prescription-extraction`,
+                            {method: "POST"},
+                        );
+                        await prescriptionPortal.refresh();
+                        setPortalMessage(
+                            reportMessage,
+                            "Draft ready for review. It is not doctor-issued.",
+                        );
+                    } catch (error) {
+                        setPortalMessage(reportMessage, error.message, true);
+                    } finally {
+                        extractButton.disabled = false;
+                    }
+                });
+                actions.append(extractButton);
+            }
             const detailButton = document.createElement("button");
             detailButton.className = "button button-secondary";
             detailButton.type = "button";
@@ -1108,6 +1704,8 @@ async function loadPatientPortal() {
         reportSection,
         vitalSection,
         timelineSection,
+        appointmentPortal.section,
+        prescriptionPortal.section,
     );
     renderPatientRiskAssessment();
 
@@ -1129,6 +1727,15 @@ async function loadPatientPortal() {
         setDashboardStatus(error.message, "error");
         setPortalMessage(profileMessage, error.message, true);
     }
+
+    try {
+        const directory = await apiRequest("/api/v1/doctors");
+        await appointmentPortal.setDoctors(directory.doctors);
+    } catch (error) {
+        appointmentPortal.setDirectoryError(error);
+        await appointmentPortal.refresh();
+    }
+    await prescriptionPortal.refresh();
 }
 
 function renderDoctorAppointments(appointments) {

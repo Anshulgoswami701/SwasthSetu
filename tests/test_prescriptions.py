@@ -1,3 +1,4 @@
+from datetime import date
 from io import BytesIO
 import json
 
@@ -8,7 +9,12 @@ from flask_jwt_extended import create_access_token
 
 from app.api.prescriptions import prescription_service
 from app.extensions import db
-from app.models import User
+from app.models import (
+    FamilyMember,
+    PrescriptionDraftItem,
+    PrescriptionRecord,
+    User,
+)
 
 
 class _ValidPrescriptionProvider:
@@ -175,6 +181,87 @@ def test_extraction_rejects_missing_medicine_fields(
     assert response.json["error"]["code"] == "invalid_prescription_output"
 
 
+def test_patient_draft_list_is_owned_and_marked_unissued(
+    app: Flask,
+    client: FlaskClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    patient_id, patient_token = _create_user(
+        app,
+        "draft-list-patient@example.com",
+        "patient",
+    )
+    _, other_patient_token = _create_user(
+        app,
+        "draft-list-other@example.com",
+        "patient",
+    )
+    _, doctor_token = _create_user(app, "draft-list-doctor@example.com", "doctor")
+    monkeypatch.setattr(
+        prescription_service,
+        "_provider",
+        _ValidPrescriptionProvider(),
+    )
+    report_id = _upload_prescription_image(client, patient_token)
+
+    created = client.post(
+        f"/api/v1/patients/me/reports/{report_id}/prescription-extraction",
+        headers=_headers(patient_token),
+    )
+    assert created.status_code == 201
+    family_member = FamilyMember(
+        user_id=patient_id,
+        name="Synthetic family member",
+        relationship="parent",
+    )
+    db.session.add(family_member)
+    db.session.flush()
+    family_draft = PrescriptionRecord(
+        user_id=patient_id,
+        subject_member_id=family_member.id,
+        title="Family prescription draft",
+        prescription_date=date(2026, 11, 30),
+        status="extracted_draft",
+    )
+    db.session.add(family_draft)
+    db.session.flush()
+    db.session.add(
+        PrescriptionDraftItem(
+            prescription_record_id=family_draft.id,
+            medicine="Family medicine",
+            dose="2 mg",
+            frequency="Once daily",
+        )
+    )
+    db.session.commit()
+
+    response = client.get(
+        "/api/v1/patients/me/prescription-drafts",
+        headers=_headers(patient_token),
+    )
+    assert response.status_code == 200
+    drafts = response.json["data"]["prescription_drafts"]
+    assert len(drafts) == 1
+    assert drafts[0]["id"] == created.json["data"]["prescription"]["id"]
+    assert drafts[0]["prescription_type"] == "extracted_draft"
+    assert drafts[0]["doctor_issued"] is False
+    assert drafts[0]["requires_review"] is True
+    assert drafts[0]["medicines"][0]["medicine"] == "Amoxicillin"
+
+    other_patient = client.get(
+        "/api/v1/patients/me/prescription-drafts",
+        headers=_headers(other_patient_token),
+    )
+    assert other_patient.status_code == 200
+    assert other_patient.json["data"]["prescription_drafts"] == []
+
+    forbidden = client.get(
+        "/api/v1/patients/me/prescription-drafts",
+        headers=_headers(doctor_token),
+    )
+    assert forbidden.status_code == 403
+
+
 def test_electronic_prescriptions_are_issued_and_scoped_to_appointment_owners(
     app: Flask,
     client: FlaskClient,
@@ -252,12 +339,25 @@ def test_electronic_prescriptions_are_issued_and_scoped_to_appointment_owners(
     )
     assert patient_read.status_code == 200
     assert patient_read.json["data"]["prescription"]["appointment_id"] == appointment_id
+    patient_list = client.get(
+        "/api/v1/patients/me/prescriptions",
+        headers=_headers(patient_token),
+    )
+    assert [
+        item["id"] for item in patient_list.json["data"]["prescriptions"]
+    ] == [prescription["id"]]
 
     other_patient_read = client.get(
         f"/api/v1/patients/me/prescriptions/{prescription['id']}",
         headers=_headers(other_patient_token),
     )
     assert other_patient_read.status_code == 404
+    other_patient_list = client.get(
+        "/api/v1/patients/me/prescriptions",
+        headers=_headers(other_patient_token),
+    )
+    assert other_patient_list.status_code == 200
+    assert other_patient_list.json["data"]["prescriptions"] == []
 
     other_doctor_read = client.get(
         f"/api/v1/doctors/me/prescriptions/{prescription['id']}",

@@ -55,6 +55,41 @@ def test_doctor_availability_generates_deterministic_slots(
     assert len(listed.json["data"]["slots"]) == 3
 
 
+def test_patient_directory_lists_only_verified_active_doctors(
+    app: Flask,
+    client: FlaskClient,
+) -> None:
+    verified_id, _ = _create_user(app, "doctor-visible@example.com", "doctor")
+    pending_id, _ = _create_user(app, "doctor-pending@example.com", "doctor")
+    inactive_id, _ = _create_user(app, "doctor-inactive@example.com", "doctor")
+    _, patient_token = _create_user(app, "directory-patient@example.com", "patient")
+
+    pending = db.session.get(User, pending_id)
+    inactive = db.session.get(User, inactive_id)
+    assert pending is not None
+    assert inactive is not None
+    pending.is_verified = False
+    inactive.is_active = False
+    db.session.commit()
+
+    response = client.get(
+        "/api/v1/doctors",
+        headers=_headers(patient_token),
+    )
+
+    assert response.status_code == 200
+    assert response.json["data"]["doctors"] == [
+        {
+            "id": verified_id,
+            "email": "doctor-visible@example.com",
+            "is_verified": True,
+        }
+    ]
+
+    forbidden = client.get("/api/v1/doctors")
+    assert forbidden.status_code == 401
+
+
 def test_competing_bookings_only_allow_one_success(
     app: Flask,
     client: FlaskClient,
@@ -128,6 +163,14 @@ def test_patient_overlap_cancel_and_reschedule(
     assert overlap.status_code == 201
     second_appointment_id = overlap.json["data"]["appointment"]["id"]
 
+    unavailable_reschedule = client.post(
+        f"/api/v1/appointments/{second_appointment_id}/reschedule",
+        headers=_headers(patient_token),
+        json={"slot_id": first_slot_id},
+    )
+    assert unavailable_reschedule.status_code == 409
+    assert unavailable_reschedule.json["error"]["code"] == "slot_conflict"
+
     cancelled = client.post(
         f"/api/v1/appointments/{appointment_id}/cancel",
         headers=_headers(patient_token),
@@ -143,6 +186,65 @@ def test_patient_overlap_cancel_and_reschedule(
     assert rescheduled.status_code == 200
     assert rescheduled.json["data"]["appointment"]["slot"]["id"] == first_slot_id
 
+    unavailable_again = client.post(
+        f"/api/v1/appointments/{second_appointment_id}/reschedule",
+        headers=_headers(patient_token),
+        json={"slot_id": first_slot_id},
+    )
+    assert unavailable_again.status_code == 409
+    assert unavailable_again.json["error"]["code"] == "slot_conflict"
+
+
+def test_patient_appointment_list_is_private_to_the_owner(
+    app: Flask,
+    client: FlaskClient,
+) -> None:
+    _, doctor_token = _create_user(app, "doctor-private-list@example.com", "doctor")
+    _, patient_token = _create_user(app, "patient-private-list@example.com", "patient")
+    _, other_patient_token = _create_user(
+        app,
+        "patient-private-list-other@example.com",
+        "patient",
+    )
+    availability = client.post(
+        "/api/v1/appointments/doctor/availability",
+        headers=_headers(doctor_token),
+        json={
+            "available_date": "2027-01-15",
+            "start_time": "12:00",
+            "end_time": "12:30",
+            "slot_duration_minutes": 30,
+        },
+    )
+    slot_id = availability.json["data"]["slots"][0]["id"]
+    booked = client.post(
+        "/api/v1/appointments",
+        headers=_headers(patient_token),
+        json={"slot_id": slot_id},
+    )
+    assert booked.status_code == 201
+
+    own_list = client.get(
+        "/api/v1/appointments/me",
+        headers=_headers(patient_token),
+    )
+    assert len(own_list.json["data"]["appointments"]) == 1
+    assert own_list.json["data"]["appointments"][0]["id"] == (
+        booked.json["data"]["appointment"]["id"]
+    )
+
+    other_list = client.get(
+        "/api/v1/appointments/me",
+        headers=_headers(other_patient_token),
+    )
+    assert other_list.status_code == 200
+    assert other_list.json["data"]["appointments"] == []
+
+    doctor_forbidden = client.get(
+        "/api/v1/appointments/me",
+        headers=_headers(doctor_token),
+    )
+    assert doctor_forbidden.status_code == 403
 
 def test_overlap_and_role_restrictions(
     app: Flask,

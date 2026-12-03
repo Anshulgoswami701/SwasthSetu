@@ -16,6 +16,14 @@ def _identity() -> int:
     return int(get_jwt_identity())
 
 
+@appointments_blueprint.get("/doctors")
+@role_required("patient")
+def list_verified_doctors() -> tuple[Response, int]:
+    return success_response(
+        {"doctors": appointment_service.list_verified_doctors()}
+    )
+
+
 @appointments_blueprint.post("/appointments/doctor/availability")
 @role_required("doctor", require_verified_doctor=True)
 def set_availability() -> tuple[Response, int]:

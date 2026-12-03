@@ -316,6 +316,12 @@ class PrescriptionService:
             owner_id=patient_id,
         )
 
+    def list_patient_drafts(self, patient_id: int) -> list[dict[str, Any]]:
+        return [
+            self.serialize_draft(draft)
+            for draft in self._repository.list_extracted_drafts(patient_id)
+        ]
+
     def list_doctor_prescriptions(
         self,
         doctor_id: int,

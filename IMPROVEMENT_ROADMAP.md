@@ -110,24 +110,38 @@ Phase 1 par depend karta hai.
 prescription status samajh sake.
 
 **Work**
-- [ ] Verified doctors ko discover karne ka safe patient-facing API/UI banao;
+- [x] Verified doctors ko discover karne ka safe patient-facing API/UI banao;
   doctor IDs manually type karne ki zaroorat na ho.
-- [ ] Date ke hisaab se available slots dikhana aur appointment book karna.
-- [ ] Patient ke appointments list, cancel aur reschedule flows banao.
-- [ ] Prescriptions list/detail screen banao.
-- [ ] Extracted prescription drafts ko doctor-issued prescriptions se visually
+- [x] Date ke hisaab se available slots dikhana aur appointment book karna.
+- [x] Patient ke appointments list, cancel aur reschedule flows banao.
+- [x] Prescriptions list/detail screen banao.
+- [x] Extracted prescription drafts ko doctor-issued prescriptions se visually
   alag rakho; draft edit/review ko issued treatment na dikhana.
 
 **Done when**
-- [ ] Patient sirf verified doctors ke available slots book kar sake.
-- [ ] Double booking, cancelled slots aur invalid reschedule ke responses UI me
+- [x] Patient sirf verified doctors ke available slots book kar sake.
+- [x] Double booking, cancelled slots aur invalid reschedule ke responses UI me
   clearly handle hon.
-- [ ] Patient sirf apni appointments aur prescriptions dekh sake; API tests
+- [x] Patient sirf apni appointments aur prescriptions dekh sake; API tests
   authorization verify karen.
-- [ ] Appointment aur prescription journeys mobile/desktop browser me manually
+- [x] Appointment aur prescription journeys mobile/desktop browser me manually
   check hon.
 
-**Status:** Not started
+**Verification**
+- API tests verified/active doctor discovery, patient-owned appointment and
+  prescription scoping, and extracted-draft ownership/separation.
+- Synthetic browser flow covered doctor search, slot booking, appointment list,
+  reschedule, cancellation, prescription details, draft editing, and a
+  competing-booking `409`; stale slots were removed and the API error shown.
+- Browser had no uncaught JavaScript errors or horizontal overflow at 320px,
+  390px, 768px, and 1440px. `pytest -q`: 54 passed; JavaScript syntax,
+  Python compilation, and `git diff --check` pass.
+- A synthetic prescription extraction request returned a provider-unavailable
+  `502`; the UI surfaced the error. Successful extraction is covered with a
+  mocked provider in API tests; live Gemini extraction still depends on a
+  configured/available provider. Only synthetic data was used.
+
+**Status:** Complete
 
 ## Improvement Phase 4 — Doctor and admin workflow polish
 
@@ -189,7 +203,7 @@ banana, bina ise production medical service claim kiye.
 
 ## Recommended next step
 
-Improvement Phase 2 complete hai. Iske changes commit karke Improvement Phase 3
-(patient appointments and prescriptions) shuru karo. Har phase shuru karte
-waqt uske checklist items ko exact scope ke hisaab se confirm karo; phase
-complete tabhi mark karo jab uske tests aur manual checks pass hon.
+Improvement Phase 3 complete hai. Iske changes commit karke Improvement Phase 4
+(doctor and admin workflow polish) shuru karo. Har phase shuru karte waqt uske
+checklist items ko exact scope ke hisaab se confirm karo; phase complete tabhi
+mark karo jab uske tests aur manual checks pass hon.

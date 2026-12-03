@@ -17,6 +17,16 @@ class AppointmentService:
     def __init__(self, repository: AppointmentRepository | None = None) -> None:
         self._repository = repository or AppointmentRepository()
 
+    def list_verified_doctors(self) -> list[dict[str, int | str | bool]]:
+        return [
+            {
+                "id": doctor.id,
+                "email": doctor.email,
+                "is_verified": True,
+            }
+            for doctor in self._repository.list_verified_active_doctors()
+        ]
+
     def set_availability(
         self,
         *,

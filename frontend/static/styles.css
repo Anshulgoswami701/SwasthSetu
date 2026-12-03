@@ -355,6 +355,45 @@ main { flex: 1; }
 .appointment-card h3, .doctor-card h3 { margin: 0; overflow-wrap: anywhere; }
 .appointment-card p, .doctor-card p { margin: 0; line-height: 1.5; }
 .appointment-time { color: var(--brand-deep); font-weight: 750; }
+.appointment-slot-search, .prescription-list-section { display: grid; gap: 12px; }
+.appointment-reschedule {
+    display: grid;
+    gap: 12px;
+    border-left: 3px solid var(--brand);
+    padding-left: 14px;
+}
+.appointment-slot-card .button { justify-self: start; }
+.appointment-status, .prescription-status {
+    width: fit-content;
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: 12px;
+    font-weight: 800;
+}
+.appointment-status-booked, .prescription-status-issued {
+    color: var(--brand-deep);
+    background: var(--brand-soft);
+}
+.appointment-status-cancelled, .prescription-status-draft {
+    color: #704d00;
+    background: #fff3cc;
+}
+.prescription-list-section h3 { margin: 0; }
+.prescription-warning {
+    margin: 0;
+    border-left: 3px solid #9a6b00;
+    border-radius: 8px;
+    padding: 12px 14px;
+    color: #704d00;
+    background: #fff8df;
+    line-height: 1.55;
+}
+.medicine-editor-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    align-items: end;
+}
 .doctor-card .button { justify-self: start; }
 .history-panel { display: grid; gap: 12px; }
 .history-panel h4, .history-panel h5 { margin: 8px 0; }
@@ -398,6 +437,7 @@ main { flex: 1; }
     background: var(--surface);
 }
 .record-card h3,
+.record-card h4,
 .record-card p { margin: 0; overflow-wrap: anywhere; }
 .record-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .record-actions .button { min-height: 40px; padding: 8px 12px; font-size: 14px; }

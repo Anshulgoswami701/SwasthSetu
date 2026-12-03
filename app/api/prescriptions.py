@@ -127,6 +127,14 @@ def list_patient_prescriptions() -> tuple[Response, int]:
     )
 
 
+@prescriptions_blueprint.get("/patients/me/prescription-drafts")
+@role_required("patient")
+def list_patient_prescription_drafts() -> tuple[Response, int]:
+    return success_response(
+        {"prescription_drafts": prescription_service.list_patient_drafts(_identity())}
+    )
+
+
 @prescriptions_blueprint.get(
     "/patients/me/prescriptions/<int:prescription_id>"
 )
