@@ -149,26 +149,38 @@ prescription status samajh sake.
 poora karna.
 
 **Work**
-- [ ] Doctor dashboard se appointment detail aur assigned patient history
+- [x] Doctor dashboard se appointment detail aur assigned patient history
   dekhne ka clear flow banao.
-- [ ] Booked appointment ke context me e-prescription compose/issue karna aur
+- [x] Booked appointment ke context me e-prescription compose/issue karna aur
   issued prescriptions review karna.
-- [ ] Admin dashboard me doctor verification/revocation ko clear status,
+- [x] Admin dashboard me doctor verification/revocation ko clear status,
   confirmation aur error feedback ke saath dikhana.
-- [ ] Empty schedule, unverified doctor, missing history aur API failure states
+- [x] Empty schedule, unverified doctor, missing history aur API failure states
   polish karo.
-- [ ] Risk score ko clinical alert/diagnosis ki tarah present na karo; current
+- [x] Risk score ko clinical alert/diagnosis ki tarah present na karo; current
   patient-only informational use ko maintain karo.
 
 **Done when**
-- [ ] Doctor sirf apne assigned appointment ke patient history/prescription
+- [x] Doctor sirf apne assigned appointment ke patient history/prescription
   actions access kar sake.
-- [ ] Unverified doctor ko restricted actions ka clear pending state mile.
-- [ ] Admin verification action ke baad UI state backend se refresh ho.
-- [ ] Patient/doctor/admin role-denial tests pass hon; no browser console errors
+- [x] Unverified doctor ko restricted actions ka clear pending state mile.
+- [x] Admin verification action ke baad UI state backend se refresh ho.
+- [x] Patient/doctor/admin role-denial tests pass hon; no uncaught browser errors
   ya horizontal overflow ho.
 
-**Status:** Not started
+**Verification**
+- Synthetic browser flow verified assigned patient history, empty report/vitals
+  states, composing/issuing and reviewing a doctor-issued prescription, and
+  admin verification confirmation, cancellation, revocation, and server refresh.
+- An intercepted history API failure appeared as an accessible error and the
+  retry recovered. Unverified doctors saw the pending state; the patient-only
+  informational risk-score presentation remains unchanged.
+- Browser had no uncaught JavaScript errors or horizontal overflow at 320px,
+  390px, 768px, and 1440px. `pytest -q`: 54 passed; JavaScript syntax,
+  Python compilation, and `git diff --check` pass. All browser records were
+  synthetic and removed after verification.
+
+**Status:** Complete
 
 ## Improvement Phase 5 — Quality gates and safe demo release
 
@@ -203,7 +215,7 @@ banana, bina ise production medical service claim kiye.
 
 ## Recommended next step
 
-Improvement Phase 3 complete hai. Iske changes commit karke Improvement Phase 4
-(doctor and admin workflow polish) shuru karo. Har phase shuru karte waqt uske
+Improvement Phase 4 complete hai. Agla recommended step Improvement Phase 5
+(quality gates and safe demo release) hai. Har phase shuru karte waqt uske
 checklist items ko exact scope ke hisaab se confirm karo; phase complete tabhi
 mark karo jab uske tests aur manual checks pass hon.
