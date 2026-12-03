@@ -12,6 +12,12 @@ const dashboardStatus = document.querySelector("#dashboard-status");
 const dashboardMetrics = document.querySelector("#dashboard-metrics");
 const dashboardContent = document.querySelector("#dashboard-content");
 const navActions = document.querySelector("#nav-actions");
+const workspaceActions = document.querySelector("#workspace-actions");
+const workspaceIdentity = document.querySelector("#workspace-identity");
+const authDescription = document.querySelector("#auth-description");
+const emailInput = document.querySelector("#email");
+const passwordInput = document.querySelector("#password");
+const publicSections = document.querySelectorAll(".public-section");
 let authMode = "login";
 
 const riskFields = [
@@ -75,10 +81,22 @@ function setDashboardStatus(message, state = "info", busy = false) {
 
 function openAuth(mode) {
     authMode = mode;
-    authTitle.textContent = mode === "register" ? "Create patient account" : "Patient login";
+    const registering = mode === "register";
+    authTitle.textContent = registering ? "Create patient account" : "Sign in";
     authSubmit.textContent = mode === "register" ? "Create account" : "Login";
-    formMessage.textContent = "";
+    authDescription.textContent = registering
+        ? "Patient accounts can be created here. Doctor and admin accounts are provisioned by an administrator."
+        : "Sign in with your patient, doctor, or administrator account.";
+    passwordInput.autocomplete = registering ? "new-password" : "current-password";
+    setAuthMessage("");
     dialog.showModal();
+    emailInput.focus();
+}
+
+function setAuthMessage(message, state = "info") {
+    formMessage.textContent = message;
+    formMessage.className = `form-message form-message-${state}`;
+    formMessage.setAttribute("role", state === "error" ? "alert" : "status");
 }
 
 function appendEmptyState(parent, message) {
@@ -388,12 +406,20 @@ async function loadAdminDashboard() {
 }
 
 async function showDashboard(user) {
-    dashboard.hidden = true;
     dashboardContent.replaceChildren();
     dashboardMetrics.replaceChildren();
     dashboard.hidden = false;
     navActions.hidden = true;
-    document.querySelector(".hero").hidden = true;
+    workspaceActions.hidden = false;
+    publicSections.forEach((section) => {
+        section.hidden = true;
+    });
+    const roleLabels = {
+        patient: "Patient",
+        doctor: "Doctor",
+        admin: "Admin",
+    };
+    workspaceIdentity.textContent = roleLabels[user.role] || "Workspace";
     if (user.role === "patient") {
         dashboardRole.textContent = "Patient workspace";
         dashboardTitle.textContent = "Your health information";
@@ -428,57 +454,103 @@ async function showDashboard(user) {
 function logOut() {
     localStorage.removeItem("swasthsetu_access_token");
     dashboard.hidden = true;
-    document.querySelector(".hero").hidden = false;
+    publicSections.forEach((section) => {
+        section.hidden = false;
+    });
     navActions.hidden = false;
+    workspaceActions.hidden = true;
     dashboardMetrics.replaceChildren();
     dashboardContent.replaceChildren();
     apiStatus.textContent = "You have been logged out.";
+    document.querySelector("#login-button").focus();
 }
 
 async function checkApi() {
     try {
         const response = await fetch("/api/v1/health");
         const body = await response.json();
-        apiStatus.textContent = body.success
-            ? "Backend is healthy."
-            : "Backend is unavailable.";
+        if (!response.ok || !body.success) {
+            throw new Error("The service is temporarily unavailable.");
+        }
+        apiStatus.textContent = "SwasthSetu service is available.";
     } catch (_error) {
-        apiStatus.textContent = "Cannot reach the backend.";
+        apiStatus.textContent = "Could not connect to the SwasthSetu service.";
     }
 }
 
-document.querySelector("#login-button").addEventListener("click", () => openAuth("login"));
-document.querySelector("#register-button").addEventListener("click", () => openAuth("register"));
-document.querySelector("#hero-register").addEventListener("click", () => openAuth("register"));
+document.querySelector("#login-button").addEventListener("click", () => {
+    openAuth("login");
+});
+document.querySelector("#register-button").addEventListener("click", () => {
+    openAuth("register");
+});
+document.querySelector("#hero-register").addEventListener("click", () => {
+    openAuth("register");
+});
+document.querySelector("#patient-signup").addEventListener("click", () => {
+    openAuth("register");
+});
 document.querySelector("#logout-button").addEventListener("click", logOut);
+document.querySelector("#auth-close").addEventListener("click", () => {
+    dialog.close();
+});
+dialog.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+        event.preventDefault();
+        dialog.close();
+    }
+});
 
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    formMessage.textContent = "Please wait...";
-    const email = document.querySelector("#email").value;
-    const password = document.querySelector("#password").value;
-    const endpoint = authMode === "register" ? "/api/v1/auth/register" : "/api/v1/auth/login";
+    const registering = authMode === "register";
+    const endpoint = registering
+        ? "/api/v1/auth/register"
+        : "/api/v1/auth/login";
+    authSubmit.disabled = true;
+    setAuthMessage(
+        registering ? "Creating your account..." : "Signing you in...",
+        "info",
+    );
 
     try {
         const response = await fetch(endpoint, {
             method: "POST",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({email, password}),
+            body: JSON.stringify({
+                email: emailInput.value.trim(),
+                password: passwordInput.value,
+            }),
         });
         const body = await response.json();
-        if (!response.ok) {
-            formMessage.textContent = body.error?.message || "Request failed.";
+        if (!response.ok || !body.success) {
+            setAuthMessage(body.error?.message || "The request could not be completed.", "error");
             return;
         }
-        if (authMode === "login") {
+        if (!registering) {
             localStorage.setItem("swasthsetu_access_token", body.data.access_token);
             dialog.close();
             await showDashboard(body.data.user);
         } else {
-            formMessage.textContent = "Account created. You can now login.";
+            authMode = "login";
+            authTitle.textContent = "Sign in";
+            authDescription.textContent =
+                "Your patient account is ready. Sign in to continue.";
+            authSubmit.textContent = "Login";
+            passwordInput.value = "";
+            passwordInput.autocomplete = "current-password";
+            setAuthMessage(
+                "Account created. Sign in with your new credentials.",
+                "success",
+            );
         }
     } catch (error) {
-        formMessage.textContent = error.message || "Cannot reach the backend.";
+        setAuthMessage(
+            error.message || "Cannot reach the SwasthSetu service.",
+            "error",
+        );
+    } finally {
+        authSubmit.disabled = false;
     }
 });
 

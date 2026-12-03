@@ -7,46 +7,116 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
 <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
     <header class="topbar">
         <a class="brand" href="/" aria-label="SwasthSetu home">
-            <span class="brand-mark">S</span>
+            <span class="brand-mark" aria-hidden="true">S</span>
             <span>SwasthSetu</span>
         </a>
-        <nav class="nav-actions" id="nav-actions" aria-label="Primary">
+        <nav class="nav-actions" id="nav-actions" aria-label="Primary navigation">
             <button class="button button-secondary" id="login-button" type="button">Login</button>
-            <button class="button button-primary" id="register-button" type="button">Create account</button>
+            <button class="button button-primary" id="register-button" type="button">Sign up</button>
         </nav>
+        <div class="workspace-actions" id="workspace-actions" hidden>
+            <span class="workspace-identity" id="workspace-identity"></span>
+            <button class="button button-secondary" id="logout-button" type="button">Log out</button>
+        </div>
     </header>
 
-    <main>
-        <section class="hero">
-            <div>
-                <span class="eyebrow">Healthcare, organized</span>
-                <h1>Your health records, family care, and appointments in one place.</h1>
-                <p>SwasthSetu keeps medical information accessible while giving patients, doctors, and administrators role-based access.</p>
+    <main id="main-content">
+        <section class="hero public-section" id="home" aria-labelledby="hero-title">
+            <div class="hero-copy">
+                <span class="eyebrow">Health information, connected</span>
+                <h1 id="hero-title">A clearer way to manage everyday care.</h1>
+                <p>
+                    SwasthSetu brings health records and clinic workflows
+                    together, with separate workspaces for patients, doctors,
+                    and administrators.
+                </p>
                 <div class="hero-actions">
-                    <button class="button button-primary" id="hero-register" type="button">Get started</button>
-                    <a class="button button-secondary" href="/api/v1/health">Check API health</a>
+                    <button class="button button-primary" id="hero-register" type="button">
+                        Create a patient account
+                    </button>
+                    <a class="button button-secondary" href="#how-it-works">See how it works</a>
                 </div>
-                <p class="api-status" id="api-status" role="status">Checking backend...</p>
+                <p class="api-status" id="api-status" role="status" aria-live="polite">
+                    Checking SwasthSetu service...
+                </p>
             </div>
-            <div class="health-card" aria-label="SwasthSetu modules">
+            <aside class="hero-panel" aria-label="SwasthSetu care journey">
                 <div class="health-card-header">
-                    <span>Health overview</span>
-                    <span class="status-dot">Live</span>
+                    <span>Your care, more organized</span>
+                    <span class="panel-tag">One workspace</span>
                 </div>
-                <div class="metric-grid">
-                    <article><strong>Profile</strong><span>Manage details</span></article>
-                    <article><strong>Family</strong><span>Health subjects</span></article>
-                    <article><strong>Reports</strong><span>Secure uploads</span></article>
-                    <article><strong>Appointments</strong><span>Find a slot</span></article>
+                <div class="journey-list">
+                    <article class="journey-step">
+                        <span class="step-number">01</span>
+                        <div>
+                            <h2>Keep information together</h2>
+                            <p>Organize reports, prescriptions, and vitals.</p>
+                        </div>
+                    </article>
+                    <article class="journey-step">
+                        <span class="step-number">02</span>
+                        <div>
+                            <h2>Coordinate clinic visits</h2>
+                            <p>Find appointment times and keep care details in context.</p>
+                        </div>
+                    </article>
+                    <article class="journey-step">
+                        <span class="step-number">03</span>
+                        <div>
+                            <h2>Give each role its own tools</h2>
+                            <p>Patients, doctors, and admins see different workspaces.</p>
+                        </div>
+                    </article>
                 </div>
+                <p class="panel-note">AI features are informational and do not diagnose.</p>
+            </aside>
+        </section>
+
+        <section class="role-section public-section" id="how-it-works" aria-labelledby="roles-title">
+            <header class="section-heading">
+                <span class="eyebrow">Built around people</span>
+                <h2 id="roles-title">One platform, distinct roles.</h2>
+                <p>Each account gets tools for its role, while access to health information stays permission-based.</p>
+            </header>
+            <div class="role-grid">
+                <article class="role-card">
+                    <span class="role-label">For patients</span>
+                    <h3>Stay on top of your health information.</h3>
+                    <p>Manage your profile, organize health records, and use patient features from one place.</p>
+                    <button class="text-action" id="patient-signup" type="button">
+                        Create a patient account <span aria-hidden="true">→</span>
+                    </button>
+                </article>
+                <article class="role-card">
+                    <span class="role-label">For doctors</span>
+                    <h3>Keep appointment care in context.</h3>
+                    <p>Review today's schedule and access history only for patients assigned to your booked appointments.</p>
+                    <p class="role-note">Doctor accounts are provisioned and require admin verification.</p>
+                </article>
+                <article class="role-card">
+                    <span class="role-label">For administrators</span>
+                    <h3>Support trusted clinic operations.</h3>
+                    <p>Review doctor verification and monitor basic clinic activity.</p>
+                    <p class="role-note">Admin accounts are provisioned securely; public registration is for patients.</p>
+                </article>
+            </div>
+        </section>
+
+        <section class="safety-note public-section" aria-labelledby="safety-title">
+            <span class="safety-mark" aria-hidden="true">i</span>
+            <div>
+                <h2 id="safety-title">A helpful tool, not a medical decision-maker.</h2>
+                <p>AI-generated information and risk scores are not diagnoses or treatment advice. Talk with a licensed healthcare professional about health concerns.</p>
             </div>
         </section>
 
         <section
             class="dashboard-shell"
             id="dashboard"
+            aria-label="Your workspace"
             aria-labelledby="dashboard-title"
             hidden
         >
@@ -56,9 +126,6 @@
                     <h1 id="dashboard-title">Dashboard</h1>
                     <p id="dashboard-subtitle"></p>
                 </div>
-                <button class="button button-secondary" id="logout-button" type="button">
-                    Log out
-                </button>
             </header>
             <p
                 class="dashboard-status"
@@ -72,23 +139,53 @@
         </section>
     </main>
 
-    <dialog id="auth-dialog">
+    <footer class="site-footer">
+        <a class="brand footer-brand" href="/" aria-label="SwasthSetu home">
+            <span class="brand-mark" aria-hidden="true">S</span>
+            <span>SwasthSetu</span>
+        </a>
+        <p>Demo platform for organized health information and clinic workflows.</p>
+    </footer>
+
+    <dialog
+        id="auth-dialog"
+        aria-labelledby="auth-title"
+        aria-describedby="auth-description"
+    >
         <form method="dialog" id="auth-form">
             <div class="dialog-header">
                 <div>
                     <span class="eyebrow">Welcome</span>
                     <h2 id="auth-title">Patient login</h2>
+                    <p id="auth-description" class="auth-description"></p>
                 </div>
-                <button class="icon-button" value="cancel" aria-label="Close">×</button>
+                <button
+                    class="icon-button"
+                    id="auth-close"
+                    type="button"
+                    aria-label="Close dialog"
+                >×</button>
             </div>
-            <label>Email
+            <label for="email">Email address
                 <input id="email" name="email" type="email" autocomplete="email" required>
             </label>
-            <label>Password
-                <input id="password" name="password" type="password" autocomplete="current-password" minlength="12" required>
+            <label for="password">Password
+                <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                    aria-describedby="password-hint"
+                    minlength="12"
+                    maxlength="128"
+                    required
+                >
             </label>
-            <p class="form-message" id="form-message" role="status"></p>
-            <button class="button button-primary button-full" id="auth-submit" value="submit" type="submit">Login</button>
+            <p class="form-hint" id="password-hint">Use 12 to 128 characters.</p>
+            <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
+            <button class="button button-primary button-full" id="auth-submit" value="submit" type="submit">
+                Login
+            </button>
         </form>
     </dialog>
 

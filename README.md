@@ -2,7 +2,9 @@
 
 SwasthSetu is an AI-assisted health-record and clinic platform. See
 [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md) for product requirements and
-[`ROADMAP.md`](ROADMAP.md) for the phase-by-phase implementation checklist.
+[`ROADMAP.md`](ROADMAP.md) for the completed implementation phases. Follow-up
+product improvements are tracked in
+[`IMPROVEMENT_ROADMAP.md`](IMPROVEMENT_ROADMAP.md).
 
 ## Local setup (Windows PowerShell)
 
