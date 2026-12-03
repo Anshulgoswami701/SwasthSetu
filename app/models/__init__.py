@@ -2,8 +2,11 @@ from app.models.user import User, UserRole
 from app.models.patient import FamilyMember, PatientProfile
 from app.models.health import (
     HealthReport,
+    ElectronicPrescription,
+    ElectronicPrescriptionItem,
     LabAnalysis,
     LabResult,
+    PrescriptionDraftItem,
     PrescriptionRecord,
     VitalRecord,
 )
@@ -21,5 +24,8 @@ __all__ = [
     "AppointmentSlot",
     "Appointment",
     "PrescriptionRecord",
+    "PrescriptionDraftItem",
+    "ElectronicPrescription",
+    "ElectronicPrescriptionItem",
     "VitalRecord",
 ]

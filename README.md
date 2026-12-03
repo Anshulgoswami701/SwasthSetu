@@ -139,6 +139,37 @@ Booking locks the slot row for update and deactivates the slot before creating
 the appointment. Patient overlap checks and database uniqueness protect against
 double booking. Conflicts use HTTP 409 with the standard JSON envelope.
 
+## Prescription digitization and e-prescriptions
+
+Upload a prescription image as a patient health report with
+`report_type=prescription`, then request extraction:
+
+- `POST /api/v1/patients/me/reports/<report_id>/prescription-extraction`
+- `GET /api/v1/patients/me/reports/<report_id>/prescription-extraction`
+- `PATCH /api/v1/patients/me/prescription-drafts/<draft_id>`
+
+Digitization accepts JPEG and PNG images and uses the configured Gemini provider.
+Extracted medicine, dose, and frequency values are returned as
+`prescription_type: "extracted_draft"` with `doctor_issued: false` and
+`requires_review: true`. Patients can correct draft values; extraction never
+creates a confirmed prescription.
+
+Only the doctor assigned to a booked appointment can issue an e-prescription:
+
+- `POST /api/v1/doctors/me/appointments/<appointment_id>/prescriptions`
+- `GET /api/v1/doctors/me/prescriptions`
+- `GET /api/v1/doctors/me/prescriptions/<prescription_id>`
+- `GET /api/v1/patients/me/prescriptions`
+- `GET /api/v1/patients/me/prescriptions/<prescription_id>`
+
+The create request contains a non-empty `medicines` array, where each item has
+`medicine`, `dose`, and `frequency`; it may include `source_draft_id` to retain
+the extraction audit link. Doctor-issued prescriptions are separately marked
+with `prescription_type: "doctor_issued"`, `status: "issued"`, and
+`doctor_issued: true`. Patients cannot issue prescriptions, and patients/doctors
+can access only prescriptions belonging to them. Extracted text is informational
+and must be reviewed by a doctor; it is not medical advice or a prescription.
+
 Database schema changes are managed by Flask-Migrate. After changing models,
 create and review a migration, then apply it:
 

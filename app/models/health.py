@@ -1,7 +1,7 @@
 from datetime import date, datetime, timezone
 from typing import Any
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, String
+from sqlalchemy import Date, DateTime, Float, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.extensions import db
@@ -44,6 +44,12 @@ class HealthReport(db.Model):
 
 class PrescriptionRecord(db.Model):
     __tablename__ = "prescription_records"
+    __table_args__ = (
+        UniqueConstraint(
+            "source_report_id",
+            name="uq_prescription_records_source_report",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
@@ -62,6 +68,78 @@ class PrescriptionRecord(db.Model):
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "subject_member_id": self.subject_member_id,
+            "title": self.title,
+            "prescription_date": self.prescription_date.isoformat(),
+            "source_report_id": self.source_report_id,
+            "status": self.status,
+            "created_at": self.created_at.isoformat(),
+        }
+
+
+class PrescriptionDraftItem(db.Model):
+    __tablename__ = "prescription_draft_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    prescription_record_id: Mapped[int] = mapped_column(
+        ForeignKey("prescription_records.id"),
+        nullable=False,
+    )
+    medicine: Mapped[str] = mapped_column(String(150), nullable=False)
+    dose: Mapped[str] = mapped_column(String(100), nullable=False)
+    frequency: Mapped[str] = mapped_column(String(100), nullable=False)
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            "medicine": self.medicine,
+            "dose": self.dose,
+            "frequency": self.frequency,
+        }
+
+
+class ElectronicPrescription(db.Model):
+    __tablename__ = "electronic_prescriptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    appointment_id: Mapped[int] = mapped_column(
+        ForeignKey("appointments.id"),
+        nullable=False,
+    )
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    source_record_id: Mapped[int | None] = mapped_column(
+        ForeignKey("prescription_records.id"),
+        nullable=True,
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="issued")
+    issued_at: Mapped[datetime] = mapped_column(
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+
+class ElectronicPrescriptionItem(db.Model):
+    __tablename__ = "electronic_prescription_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    electronic_prescription_id: Mapped[int] = mapped_column(
+        ForeignKey("electronic_prescriptions.id"),
+        nullable=False,
+    )
+    medicine: Mapped[str] = mapped_column(String(150), nullable=False)
+    dose: Mapped[str] = mapped_column(String(100), nullable=False)
+    frequency: Mapped[str] = mapped_column(String(100), nullable=False)
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            "medicine": self.medicine,
+            "dose": self.dose,
+            "frequency": self.frequency,
+        }
 
 
 class VitalRecord(db.Model):

@@ -28,18 +28,17 @@ Suggested status values: **Not started**, **In progress**, **Blocked**, **Done**
 - [x] Create the project directories and Flask app entry point described in `PROJECT_CONTEXT.md`.
 - [x] Add pinned Python dependencies and local setup instructions.
 - [x] Add `.env.example`, ignore local secrets/virtual environments, and load configuration from environment variables.
-- [ ] Configure and verify MySQL/InnoDB access with a separate test database.
+- [x] Configure and verify MySQL/InnoDB access with a separate test database.
 
 **Done when**
-- [ ] A new developer can follow the README setup instructions and start the app.
-- [ ] App startup fails clearly when required configuration is missing; no secret is hardcoded.
-- [ ] A smoke test confirms the app starts and connects to the configured test database.
+- [x] A new developer can follow the README setup instructions and start the app.
+- [x] App startup fails clearly when required configuration is missing; no secret is hardcoded.
+- [x] A smoke test confirms the app starts and connects to the configured test database.
 
 **Progress / verification**
-- Status: Blocked
-- Work completed: Added the Flask/SQLAlchemy scaffold, environment-based configuration, pinned direct dependencies, `.env.example`, `.gitignore`, Windows setup instructions, and a test-database smoke-check command. Created `.venv`; did not initialize Git.
-- Tests/manual checks: `pytest -q` — 3 passed. Starting without configuration produces an explicit `SECRET_KEY, DATABASE_URL` error. MySQL 8.0 service is running, but no `.env` or database credentials are configured; `scripts.check_database --test` reports missing `SECRET_KEY, TEST_DATABASE_URL`, so the live database connection remains unverified.
-- To unblock: Follow the README to create/edit the local `.env` and test database, then rerun `.\.venv\Scripts\python.exe -m scripts.check_database --test`.
+- Status: Done
+- Work completed: Added the Flask/SQLAlchemy scaffold, environment-based configuration, pinned direct dependencies, `.env.example`, `.gitignore`, Windows setup instructions, and a test-database smoke-check command. Configured the local `.env` and separate MySQL application/test databases.
+- Tests/manual checks: `pytest -q` — 35 passed. Both `scripts.check_database` and `scripts.check_database --test` reported successful connections. Applied all MySQL migrations with `flask --app run.py db upgrade`; the Flask development server started successfully.
 
 **Suggested commit after completion:** `chore: set up Flask project foundation`
 
@@ -183,20 +182,20 @@ Suggested status values: **Not started**, **In progress**, **Blocked**, **Done**
 **Goal:** Support prescription extraction and doctor-authored prescriptions.
 
 **Work**
-- [ ] Extract medicine, dose, and frequency from an image through a backend service.
-- [ ] Validate extracted fields and present them for human review; do not treat OCR as a confirmed prescription.
-- [ ] Let authorized doctors create and access e-prescriptions for their appointments/patients.
-- [ ] Enforce patient/doctor ownership and keep an auditable link to the source appointment or record.
+- [x] Extract medicine, dose, and frequency from an image through a backend service.
+- [x] Validate extracted fields and present them for human review; do not treat OCR as a confirmed prescription.
+- [x] Let authorized doctors create and access e-prescriptions for their appointments/patients.
+- [x] Enforce patient/doctor ownership and keep an auditable link to the source appointment or record.
 
 **Done when**
-- [ ] Tests cover extraction validation, authorization, and invalid/missing medicine fields.
-- [ ] A patient cannot create a doctor-authored prescription or view another patient's prescription.
-- [ ] The UI/API clearly distinguishes extracted draft information from a doctor-issued prescription.
+- [x] Tests cover extraction validation, authorization, and invalid/missing medicine fields.
+- [x] A patient cannot create a doctor-authored prescription or view another patient's prescription.
+- [x] The UI/API clearly distinguishes extracted draft information from a doctor-issued prescription.
 
 **Progress / verification**
-- Status: Not started
-- Work completed:
-- Tests/manual checks:
+- Status: Done
+- Work completed: Added backend Gemini extraction for prescription images, strict medicine/dose/frequency validation, editable patient-owned extraction drafts, and separately persisted doctor-issued e-prescriptions linked to booked appointments and optional source drafts. Added role-scoped access APIs and documented the draft-versus-issued status distinction.
+- Tests/manual checks: `pytest -q` — 38 passed. Prescription feature tests cover valid extraction, draft corrections, invalid fields, doctor-only issuance, and cross-patient/doctor access denial. Applied migration `c82f7b19d4a6` to the configured MySQL database and confirmed it is at the migration head. Python compilation and `git diff --check` passed. Live Gemini extraction requires a configured private API key.
 
 **Suggested commit after completion:** `feat: add prescription digitization and e-prescriptions`
 
