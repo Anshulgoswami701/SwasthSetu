@@ -93,12 +93,14 @@ class HealthService:
         *,
         user_id: int,
         subject_member_id: int | None,
+        filter_subject: bool = False,
     ) -> list[HealthReport]:
         if subject_member_id is not None:
             self._validate_owned_subject(user_id, subject_member_id)
         return self._repository.list_reports(
             user_id=user_id,
             subject_member_id=subject_member_id,
+            filter_subject=filter_subject,
         )
 
     def get_report(self, *, user_id: int, report_id: int) -> HealthReport:
@@ -109,6 +111,15 @@ class HealthService:
 
     def delete_report(self, *, user_id: int, report_id: int) -> None:
         report = self.get_report(user_id=user_id, report_id=report_id)
+        if self._repository.report_has_related_records(report_id=report.id):
+            raise ApiError(
+                code="health_report_has_related_records",
+                message=(
+                    "This report is linked to analysis or prescription records "
+                    "and cannot be deleted."
+                ),
+                status_code=409,
+            )
         self._repository.delete_report(report)
         upload_folder = Path(current_app.config["UPLOAD_FOLDER"])
         (upload_folder / report.stored_filename).unlink(missing_ok=True)
@@ -192,6 +203,7 @@ class HealthService:
         user_id: int,
         subject_member_id: int | None,
         vital_type: str | None,
+        filter_subject: bool = False,
     ) -> list[VitalRecord]:
         if subject_member_id is not None:
             self._validate_owned_subject(user_id, subject_member_id)
@@ -199,6 +211,7 @@ class HealthService:
             user_id=user_id,
             subject_member_id=subject_member_id,
             vital_type=vital_type,
+            filter_subject=filter_subject,
         )
 
     def get_timeline(
@@ -206,17 +219,20 @@ class HealthService:
         *,
         user_id: int,
         subject_member_id: int | None,
+        filter_subject: bool = False,
     ) -> list[dict[str, Any]]:
         if subject_member_id is not None:
             self._validate_owned_subject(user_id, subject_member_id)
         reports = self._repository.list_reports(
             user_id=user_id,
             subject_member_id=subject_member_id,
+            filter_subject=filter_subject,
         )
         vitals = self._repository.list_vitals(
             user_id=user_id,
             subject_member_id=subject_member_id,
             vital_type=None,
+            filter_subject=filter_subject,
         )
         timeline = [
             {

@@ -29,7 +29,7 @@ body {
     line-height: 1.55;
 }
 
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 
 :focus-visible {
@@ -360,6 +360,71 @@ main { flex: 1; }
 .history-panel h4, .history-panel h5 { margin: 8px 0; }
 .history-panel p { overflow-wrap: anywhere; }
 .risk-form { display: grid; gap: 16px; }
+.portal-form {
+    display: grid;
+    gap: 14px;
+}
+.portal-grid {
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    align-items: end;
+}
+.portal-form > .button,
+.portal-form > .record-actions {
+    grid-column: 1 / -1;
+    justify-self: start;
+}
+.portal-form textarea {
+    width: 100%;
+    min-height: 100px;
+    resize: vertical;
+    border: 1px solid #b8c9bf;
+    border-radius: 10px;
+    padding: 10px 12px;
+    color: var(--ink);
+    background: var(--surface);
+}
+.portal-form input[readonly] { background: var(--canvas); }
+.portal-message { min-height: 22px; margin: 0; color: var(--muted); font-size: 14px; }
+.portal-message-error { color: var(--danger); }
+.field-hint { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 13px; }
+.record-list { display: grid; gap: 12px; }
+.record-card {
+    min-width: 0;
+    display: grid;
+    gap: 10px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    background: var(--surface);
+}
+.record-card h3,
+.record-card p { margin: 0; overflow-wrap: anywhere; }
+.record-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.record-actions .button { min-height: 40px; padding: 8px 12px; font-size: 14px; }
+.button-danger {
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    background: var(--surface);
+}
+.button-danger:hover { color: var(--surface); background: var(--danger); }
+.record-detail {
+    display: grid;
+    gap: 6px;
+    border-left: 3px solid var(--brand);
+    padding: 12px 14px;
+    background: var(--brand-soft);
+}
+.record-detail h4,
+.record-detail p { margin: 0; overflow-wrap: anywhere; }
+.record-kind {
+    width: fit-content;
+    border-radius: 999px;
+    padding: 3px 8px;
+    color: var(--brand-deep);
+    background: var(--brand-soft);
+    font-size: 12px;
+    font-weight: 800;
+}
 .risk-fields {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));

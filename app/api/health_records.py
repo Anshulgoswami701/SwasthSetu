@@ -18,6 +18,28 @@ def _patient_id() -> int:
     return int(get_jwt_identity())
 
 
+def _subject_filter() -> tuple[int | None, bool]:
+    if "subject_member_id" not in request.args:
+        return None, False
+
+    raw_member_id = request.args["subject_member_id"]
+    if not raw_member_id:
+        return None, True
+    try:
+        return int(raw_member_id), True
+    except ValueError:
+        raise ApiError(
+            code="validation_error",
+            message="One or more fields are invalid.",
+            status_code=400,
+            details={
+                "fields": {
+                    "subject_member_id": "subject_member_id must be an integer."
+                }
+            },
+        ) from None
+
+
 @health_records_blueprint.post("/patients/me/reports")
 @role_required("patient")
 def upload_report() -> tuple[Response, int]:
@@ -39,10 +61,11 @@ def upload_report() -> tuple[Response, int]:
 @health_records_blueprint.get("/patients/me/reports")
 @role_required("patient")
 def list_reports() -> tuple[Response, int]:
-    subject_member_id = request.args.get("subject_member_id", type=int)
+    subject_member_id, filter_subject = _subject_filter()
     reports = health_service.list_reports(
         user_id=_patient_id(),
         subject_member_id=subject_member_id,
+        filter_subject=filter_subject,
     )
     return success_response(
         {"reports": [report.to_dict() for report in reports]}
@@ -98,12 +121,13 @@ def create_vital() -> tuple[Response, int]:
 @health_records_blueprint.get("/patients/me/vitals")
 @role_required("patient")
 def list_vitals() -> tuple[Response, int]:
-    subject_member_id = request.args.get("subject_member_id", type=int)
+    subject_member_id, filter_subject = _subject_filter()
     vital_type = request.args.get("vital_type")
     vitals = health_service.list_vitals(
         user_id=_patient_id(),
         subject_member_id=subject_member_id,
         vital_type=vital_type,
+        filter_subject=filter_subject,
     )
     return success_response({"vitals": [vital.to_dict() for vital in vitals]})
 
@@ -111,10 +135,11 @@ def list_vitals() -> tuple[Response, int]:
 @health_records_blueprint.get("/patients/me/timeline")
 @role_required("patient")
 def timeline() -> tuple[Response, int]:
-    subject_member_id = request.args.get("subject_member_id", type=int)
+    subject_member_id, filter_subject = _subject_filter()
     items = health_service.get_timeline(
         user_id=_patient_id(),
         subject_member_id=subject_member_id,
+        filter_subject=filter_subject,
     )
     return success_response({"timeline": items})
 

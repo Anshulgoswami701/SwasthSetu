@@ -70,24 +70,39 @@ samajhne layak banana.
 Phase 1 par depend karta hai.
 
 **Work**
-- [ ] Patient profile aur family-member list/create/edit/delete screens banao.
-- [ ] Reports upload, list, detail, download aur delete flows banao; file type,
+- [x] Patient profile aur family-member list/create/edit/delete screens banao.
+- [x] Reports upload, list, detail, download aur delete flows banao; file type,
   size aur upload status clearly show karo.
-- [ ] Vitals add/list aur health timeline UI banao.
-- [ ] Family-member records ko correct subject ke saath show karo; account-owner
+- [x] Vitals add/list aur health timeline UI banao.
+- [x] Family-member records ko correct subject ke saath show karo; account-owner
   aur family-member data mix na ho.
-- [ ] Existing APIs reuse karo; missing API mile to sirf required endpoint
+- [x] Existing APIs reuse karo; missing API mile to sirf required endpoint
   validation/authorization tests ke saath add karo.
 
 **Done when**
-- [ ] Patient browser se profile/family, report aur vitals ke main flows
+- [x] Patient browser se profile/family, report aur vitals ke main flows
   end-to-end complete kar sake.
-- [ ] Failed upload, empty lists aur API errors ke accessible states hon.
-- [ ] Cross-patient/family ownership tests pass hon.
-- [ ] Uploaded real documents ya personal health data repo/demo fixtures me na
+- [x] Failed upload, empty lists aur API errors ke accessible states hon.
+- [x] Cross-patient/family ownership tests pass hon.
+- [x] Uploaded real documents ya personal health data repo/demo fixtures me na
   hon.
 
-**Status:** Not started
+**Verification**
+- Browser me synthetic account se profile read/update, family create/edit,
+  delete, reports upload/detail/download/delete, vitals aur timeline verify
+  kiye. Family ke records linked hone par delete ko safe `409` response ke
+  saath roka; bina linked records wala member delete hua.
+- Patient aur family ke reports/vitals/timeline subject selector se alag
+  verify kiye; invalid file type aur API error accessible alert me aaye.
+- 320px, 390px, tablet (768px), aur desktop (1440px) par horizontal overflow
+  nahi mila.
+- Backend tests me patient-vs-family scoping aur linked-record deletion
+  safeguards cover hain. `pytest -q`: 51 passed; JavaScript syntax, Python
+  compilation, aur `git diff --check` pass.
+- Sirf synthetic account aur synthetic report file use ki; real health
+  information ya files add nahi kiye.
+
+**Status:** Complete
 
 ## Improvement Phase 3 — Patient appointments and prescriptions
 
@@ -174,7 +189,7 @@ banana, bina ise production medical service claim kiye.
 
 ## Recommended next step
 
-Improvement Phase 1 complete hai. Iske changes commit karke Improvement Phase 2
-shuru karo. Har phase shuru karte waqt uske checklist items ko exact scope ke
-hisaab se confirm karo; phase complete tabhi mark karo jab uske tests aur
-manual checks pass hon.
+Improvement Phase 2 complete hai. Iske changes commit karke Improvement Phase 3
+(patient appointments and prescriptions) shuru karo. Har phase shuru karte
+waqt uske checklist items ko exact scope ke hisaab se confirm karo; phase
+complete tabhi mark karo jab uske tests aur manual checks pass hon.

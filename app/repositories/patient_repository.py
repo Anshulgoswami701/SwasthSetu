@@ -1,6 +1,7 @@
 from sqlalchemy import select
 
 from app.extensions import db
+from app.models.health import HealthReport, PrescriptionRecord, VitalRecord
 from app.models.patient import FamilyMember, PatientProfile
 
 
@@ -71,3 +72,22 @@ class PatientRepository:
     def delete_family_member(self, member: FamilyMember) -> None:
         db.session.delete(member)
         db.session.commit()
+
+    def family_member_has_health_records(
+        self,
+        *,
+        user_id: int,
+        member_id: int,
+    ) -> bool:
+        for model in (HealthReport, VitalRecord, PrescriptionRecord):
+            record_id = db.session.scalar(
+                select(model.id)
+                .where(
+                    model.user_id == user_id,
+                    model.subject_member_id == member_id,
+                )
+                .limit(1)
+            )
+            if record_id is not None:
+                return True
+        return False

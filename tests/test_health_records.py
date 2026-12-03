@@ -6,7 +6,7 @@ from flask_jwt_extended import create_access_token
 import json
 
 from app.extensions import db
-from app.models import FamilyMember, User
+from app.models import FamilyMember, LabAnalysis, User
 from app.api.health_records import lab_analysis_service
 from app.utils.errors import ApiError
 
@@ -191,6 +191,151 @@ def test_timeline_returns_empty_list_for_new_patient(
     )
     assert response.status_code == 200
     assert response.json["data"]["timeline"] == []
+
+
+def test_health_record_subject_filter_keeps_patient_and_family_records_separate(
+    app: Flask,
+    client: FlaskClient,
+) -> None:
+    token = _create_patient(app, "subject-filter@example.com")
+    owner = db.session.scalar(
+        db.select(User).where(User.email == "subject-filter@example.com")
+    )
+    family_response = client.post(
+        "/api/v1/patients/me/family-members",
+        headers=_headers(token),
+        json={"name": "Synthetic Family Member", "relationship": "sibling"},
+    )
+    member_id = family_response.json["data"]["family_member"]["id"]
+
+    patient_report = _upload_pdf(client, token)
+    family_report_response = client.post(
+        "/api/v1/patients/me/reports",
+        headers=_headers(token),
+        data={
+            "title": "Family Lab Report",
+            "report_type": "lab",
+            "report_date": "2026-11-21",
+            "subject_member_id": str(member_id),
+            "file": (BytesIO(b"%PDF-1.4 synthetic family report"), "family.pdf"),
+        },
+        content_type="multipart/form-data",
+    )
+    family_report_id = family_report_response.json["data"]["report"]["id"]
+
+    patient_vital = client.post(
+        "/api/v1/patients/me/vitals",
+        headers=_headers(token),
+        json={
+            "vital_type": "heart_rate",
+            "value": 72,
+            "unit": "bpm",
+            "measured_at": "2026-11-20T10:00:00",
+        },
+    )
+    family_vital = client.post(
+        "/api/v1/patients/me/vitals",
+        headers=_headers(token),
+        json={
+            "subject_member_id": member_id,
+            "vital_type": "heart_rate",
+            "value": 80,
+            "unit": "bpm",
+            "measured_at": "2026-11-21T10:00:00",
+        },
+    )
+    assert patient_report["subject_member_id"] is None
+    assert family_report_response.status_code == 201
+    assert patient_vital.status_code == 201
+    assert family_vital.status_code == 201
+
+    patient_reports = client.get(
+        "/api/v1/patients/me/reports?subject_member_id=",
+        headers=_headers(token),
+    )
+    family_reports = client.get(
+        f"/api/v1/patients/me/reports?subject_member_id={member_id}",
+        headers=_headers(token),
+    )
+    patient_vitals = client.get(
+        "/api/v1/patients/me/vitals?subject_member_id=",
+        headers=_headers(token),
+    )
+    family_vitals = client.get(
+        f"/api/v1/patients/me/vitals?subject_member_id={member_id}",
+        headers=_headers(token),
+    )
+    patient_timeline = client.get(
+        "/api/v1/patients/me/timeline?subject_member_id=",
+        headers=_headers(token),
+    )
+    family_timeline = client.get(
+        f"/api/v1/patients/me/timeline?subject_member_id={member_id}",
+        headers=_headers(token),
+    )
+    invalid_subject = client.get(
+        "/api/v1/patients/me/reports?subject_member_id=not-an-id",
+        headers=_headers(token),
+    )
+
+    assert [item["id"] for item in patient_reports.json["data"]["reports"]] == [
+        patient_report["id"]
+    ]
+    assert [item["id"] for item in family_reports.json["data"]["reports"]] == [
+        family_report_id
+    ]
+    assert all(
+        item["subject_member_id"] is None
+        for item in patient_vitals.json["data"]["vitals"]
+    )
+    assert all(
+        item["subject_member_id"] == member_id
+        for item in family_vitals.json["data"]["vitals"]
+    )
+    assert {item["kind"] for item in patient_timeline.json["data"]["timeline"]} == {
+        "report",
+        "vital",
+    }
+    assert {
+        item["record"]["subject_member_id"]
+        for item in family_timeline.json["data"]["timeline"]
+    } == {member_id}
+    assert invalid_subject.status_code == 400
+    assert invalid_subject.json["error"]["code"] == "validation_error"
+
+
+def test_report_with_analysis_cannot_be_deleted_silently(
+    app: Flask,
+    client: FlaskClient,
+) -> None:
+    token = _create_patient(app, "linked-report@example.com")
+    report = _upload_pdf(client, token)
+    owner = db.session.scalar(
+        db.select(User).where(User.email == "linked-report@example.com")
+    )
+    db.session.add(
+        LabAnalysis(
+            report_id=report["id"],
+            user_id=owner.id,
+            status="completed",
+            summary="Synthetic analysis",
+            uncertainty="Synthetic uncertainty",
+            safety_guidance="Consult a doctor.",
+        )
+    )
+    db.session.commit()
+
+    response = client.delete(
+        f"/api/v1/patients/me/reports/{report['id']}",
+        headers=_headers(token),
+    )
+
+    assert response.status_code == 409
+    assert response.json["error"]["code"] == "health_report_has_related_records"
+    assert client.get(
+        f"/api/v1/patients/me/reports/{report['id']}",
+        headers=_headers(token),
+    ).status_code == 200
 
 
 class _ValidLabProvider:

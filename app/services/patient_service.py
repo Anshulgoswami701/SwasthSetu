@@ -77,6 +77,18 @@ class PatientService:
 
     def delete_family_member(self, user_id: int, member_id: int) -> None:
         member = self.get_family_member(user_id, member_id)
+        if self._repository.family_member_has_health_records(
+            user_id=user_id,
+            member_id=member.id,
+        ):
+            raise ApiError(
+                code="family_member_has_health_records",
+                message=(
+                    "Remove this family member's reports, vitals, and "
+                    "prescription records before deleting the family member."
+                ),
+                status_code=409,
+            )
         self._repository.delete_family_member(member)
 
     def _validate_optional_fields(self, payload: dict[str, Any]) -> dict[str, Any]:

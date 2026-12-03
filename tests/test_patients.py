@@ -1,9 +1,11 @@
+from datetime import datetime
+
 from flask import Flask
 from flask.testing import FlaskClient
 from flask_jwt_extended import create_access_token
 
 from app.extensions import db
-from app.models import User
+from app.models import User, VitalRecord
 
 
 def _create_token(app: Flask, email: str, role: str = "patient") -> str:
@@ -154,3 +156,42 @@ def test_family_member_input_and_role_boundaries(
     )
     assert forbidden.status_code == 403
     assert forbidden.json["error"]["code"] == "forbidden"
+
+
+def test_family_member_with_health_records_cannot_be_deleted(
+    app: Flask,
+    client: FlaskClient,
+) -> None:
+    token = _create_token(app, "family-records@example.com")
+    owner = db.session.scalar(
+        db.select(User).where(User.email == "family-records@example.com")
+    )
+    created = client.post(
+        "/api/v1/patients/me/family-members",
+        headers=_headers(token),
+        json={"name": "Synthetic Member", "relationship": "parent"},
+    )
+    member_id = created.json["data"]["family_member"]["id"]
+    db.session.add(
+        VitalRecord(
+            user_id=owner.id,
+            subject_member_id=member_id,
+            vital_type="heart_rate",
+            value=75,
+            unit="bpm",
+            measured_at=datetime(2026, 11, 20, 10, 0),
+        )
+    )
+    db.session.commit()
+
+    response = client.delete(
+        f"/api/v1/patients/me/family-members/{member_id}",
+        headers=_headers(token),
+    )
+
+    assert response.status_code == 409
+    assert response.json["error"]["code"] == "family_member_has_health_records"
+    assert client.get(
+        f"/api/v1/patients/me/family-members/{member_id}",
+        headers=_headers(token),
+    ).status_code == 200
