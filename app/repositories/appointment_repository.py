@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -9,6 +9,7 @@ from app.models.appointment import (
     AppointmentSlot,
     DoctorAvailability,
 )
+from app.models.user import User
 
 
 class AppointmentConflictError(Exception):
@@ -62,22 +63,34 @@ class AppointmentRepository:
         doctor_id: int,
         target_date: date,
     ) -> list[AppointmentSlot]:
-        start = target_date
-        from datetime import datetime
-
-        day_start = datetime.combine(start, datetime.min.time())
-        day_end = datetime.combine(start, datetime.max.time())
+        day_start = datetime.combine(target_date, datetime.min.time())
+        day_end = datetime.combine(target_date, datetime.max.time())
         return list(
             db.session.scalars(
                 select(AppointmentSlot)
+                .join(User, User.id == AppointmentSlot.doctor_id)
                 .where(
                     AppointmentSlot.doctor_id == doctor_id,
                     AppointmentSlot.is_active.is_(True),
+                    User.role == "doctor",
+                    User.is_verified.is_(True),
                     AppointmentSlot.slot_start >= day_start,
                     AppointmentSlot.slot_start <= day_end,
                 )
                 .order_by(AppointmentSlot.slot_start)
             )
+        )
+
+    def is_verified_doctor(self, doctor_id: int) -> bool:
+        return (
+            db.session.scalar(
+                select(User.id).where(
+                    User.id == doctor_id,
+                    User.role == "doctor",
+                    User.is_verified.is_(True),
+                )
+            )
+            is not None
         )
 
     def lock_slot(self, slot_id: int) -> AppointmentSlot | None:

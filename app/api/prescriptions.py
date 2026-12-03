@@ -62,7 +62,7 @@ def update_prescription_draft(draft_id: int) -> tuple[Response, int]:
 @prescriptions_blueprint.post(
     "/doctors/me/appointments/<int:appointment_id>/prescriptions"
 )
-@role_required("doctor")
+@role_required("doctor", require_verified_doctor=True)
 def create_electronic_prescription(
     appointment_id: int,
 ) -> tuple[Response, int]:
@@ -82,7 +82,7 @@ def create_electronic_prescription(
 
 
 @prescriptions_blueprint.get("/doctors/me/prescriptions")
-@role_required("doctor")
+@role_required("doctor", require_verified_doctor=True)
 def list_doctor_prescriptions() -> tuple[Response, int]:
     prescriptions = prescription_service.list_doctor_prescriptions(_identity())
     return success_response(
@@ -98,7 +98,7 @@ def list_doctor_prescriptions() -> tuple[Response, int]:
 @prescriptions_blueprint.get(
     "/doctors/me/prescriptions/<int:prescription_id>"
 )
-@role_required("doctor")
+@role_required("doctor", require_verified_doctor=True)
 def get_doctor_prescription(prescription_id: int) -> tuple[Response, int]:
     prescription = prescription_service.get_doctor_prescription(
         doctor_id=_identity(),

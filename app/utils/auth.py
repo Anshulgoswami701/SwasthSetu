@@ -11,7 +11,10 @@ from app.utils.errors import ApiError
 ViewFunction = TypeVar("ViewFunction", bound=Callable[..., Any])
 
 
-def role_required(*allowed_roles: str):
+def role_required(
+    *allowed_roles: str,
+    require_verified_doctor: bool = False,
+):
     def decorator(view_function: ViewFunction) -> ViewFunction:
         @wraps(view_function)
         def wrapped(*args: Any, **kwargs: Any) -> Any:
@@ -36,6 +39,16 @@ def role_required(*allowed_roles: str):
                 raise ApiError(
                     code="forbidden",
                     message="You do not have permission to access this resource.",
+                    status_code=403,
+                )
+            if (
+                require_verified_doctor
+                and user.role == "doctor"
+                and not user.is_verified
+            ):
+                raise ApiError(
+                    code="doctor_verification_required",
+                    message="An administrator must verify this doctor account first.",
                     status_code=403,
                 )
             return view_function(*args, **kwargs)

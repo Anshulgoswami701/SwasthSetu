@@ -109,7 +109,11 @@ class AppointmentService:
 
     def book(self, *, patient_id: int, slot_id: int) -> Appointment:
         slot = self._repository.lock_slot(slot_id)
-        if slot is None or not slot.is_active:
+        if (
+            slot is None
+            or not slot.is_active
+            or not self._repository.is_verified_doctor(slot.doctor_id)
+        ):
             raise self._slot_conflict_error()
         if self._repository.patient_has_overlap(
             patient_id=patient_id,
@@ -174,7 +178,11 @@ class AppointmentService:
 
         old_slot = self._repository.lock_slot(appointment.slot_id)
         new_slot = self._repository.lock_slot(new_slot_id)
-        if new_slot is None or not new_slot.is_active:
+        if (
+            new_slot is None
+            or not new_slot.is_active
+            or not self._repository.is_verified_doctor(new_slot.doctor_id)
+        ):
             raise self._slot_conflict_error()
         if self._repository.patient_has_overlap(
             patient_id=patient_id,

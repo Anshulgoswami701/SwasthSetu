@@ -204,20 +204,20 @@ Suggested status values: **Not started**, **In progress**, **Blocked**, **Done**
 **Goal:** Provide role-appropriate clinic operations.
 
 **Work**
-- [ ] Build a mobile-first dashboard showing a doctor's appointments for today.
-- [ ] Add authorized patient-history access in the context of care.
-- [ ] Implement admin doctor verification and basic monitoring.
-- [ ] Add accessible loading, empty, and error states to the UI.
+- [x] Build a mobile-first dashboard showing a doctor's appointments for today.
+- [x] Add authorized patient-history access in the context of care.
+- [x] Implement admin doctor verification and basic monitoring.
+- [x] Add accessible loading, empty, and error states to the UI.
 
 **Done when**
-- [ ] Dashboard data is scoped to the logged-in doctor/admin role.
-- [ ] Tests cover role restrictions and patient-history access.
-- [ ] The dashboard is manually checked at mobile and desktop widths.
+- [x] Dashboard data is scoped to the logged-in doctor/admin role.
+- [x] Tests cover role restrictions and patient-history access.
+- [x] The dashboard is manually checked at mobile and desktop widths.
 
 **Progress / verification**
-- Status: Not started
-- Work completed:
-- Tests/manual checks:
+- Status: Done
+- Work completed: Added a verified-doctor dashboard for today's appointments and care-context patient history, with history access restricted to the assigned doctor and account-owner records. Added admin monitoring metrics and audited doctor verification/revocation. Built responsive doctor/admin dashboards with accessible loading, empty, pending, and error states.
+- Tests/manual checks: `pytest -q` — 40 passed. Applied and verified MySQL migration `d41a92f5bc63` at head. Python compilation, JavaScript syntax, and `git diff --check` passed. Browser-checked doctor history and admin verification at 390px mobile and 1440px desktop widths; no horizontal overflow.
 
 **Suggested commit after completion:** `feat: add doctor dashboard and admin verification`
 

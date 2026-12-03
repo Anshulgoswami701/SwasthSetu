@@ -170,6 +170,27 @@ with `prescription_type: "doctor_issued"`, `status: "issued"`, and
 can access only prescriptions belonging to them. Extracted text is informational
 and must be reviewed by a doctor; it is not medical advice or a prescription.
 
+## Doctor dashboard and admin verification
+
+Doctor and admin users can sign in to the role-specific dashboard:
+
+- `GET /api/v1/doctors/me/dashboard` — verified doctor's booked appointments for today.
+- `GET /api/v1/doctors/me/appointments/<appointment_id>/patient-history` —
+  account-owner profile, reports, and vitals for that doctor's booked appointment.
+- `GET /api/v1/admin/dashboard` — user, doctor-verification, and appointment counts.
+- `GET /api/v1/admin/doctors` — doctor accounts and their verification state.
+- `PATCH /api/v1/admin/doctors/<doctor_id>/verification` with
+  `{"verified": true}` or `{"verified": false}` — verify or revoke a doctor.
+
+New doctor accounts begin unverified. Only admins can change verification;
+the last verification action records its timestamp and admin ID. Unverified
+doctors cannot set availability or use doctor dashboard/prescription operations,
+and their slots are hidden from patients and cannot be booked. Patient history
+is returned only to the verified doctor assigned to that currently booked
+appointment; family-member records are not included. The responsive web
+dashboard supports doctor appointment/history views and admin verification.
+It exposes accessible loading, empty, pending-verification, and error states.
+
 Database schema changes are managed by Flask-Migrate. After changing models,
 create and review a migration, then apply it:
 

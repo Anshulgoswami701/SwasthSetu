@@ -42,7 +42,7 @@ class _InvalidPrescriptionProvider:
 
 
 def _create_user(app: Flask, email: str, role: str) -> tuple[int, str]:
-    user = User(email=email, role=role)
+    user = User(email=email, role=role, is_verified=(role == "doctor"))
     user.set_password("a-strong-password")
     db.session.add(user)
     db.session.commit()

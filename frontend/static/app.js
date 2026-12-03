@@ -4,7 +4,307 @@ const form = document.querySelector("#auth-form");
 const authTitle = document.querySelector("#auth-title");
 const authSubmit = document.querySelector("#auth-submit");
 const formMessage = document.querySelector("#form-message");
+const dashboard = document.querySelector("#dashboard");
+const dashboardRole = document.querySelector("#dashboard-role");
+const dashboardTitle = document.querySelector("#dashboard-title");
+const dashboardSubtitle = document.querySelector("#dashboard-subtitle");
+const dashboardStatus = document.querySelector("#dashboard-status");
+const dashboardMetrics = document.querySelector("#dashboard-metrics");
+const dashboardContent = document.querySelector("#dashboard-content");
+const navActions = document.querySelector("#nav-actions");
 let authMode = "login";
+
+function accessToken() {
+    return localStorage.getItem("swasthsetu_access_token");
+}
+
+async function apiRequest(path, options = {}) {
+    const headers = {...options.headers};
+    if (accessToken()) {
+        headers.Authorization = `Bearer ${accessToken()}`;
+    }
+    if (options.body) {
+        headers["Content-Type"] = "application/json";
+    }
+
+    const response = await fetch(path, {...options, headers});
+    let body;
+    try {
+        body = await response.json();
+    } catch (_error) {
+        throw new Error("The server returned an unreadable response.");
+    }
+    if (!response.ok) {
+        throw new Error(body.error?.message || "The request failed.");
+    }
+    return body.data;
+}
+
+function addText(parent, tagName, text, className = "") {
+    const element = document.createElement(tagName);
+    element.textContent = text;
+    if (className) {
+        element.className = className;
+    }
+    parent.append(element);
+    return element;
+}
+
+function setDashboardStatus(message, state = "info", busy = false) {
+    dashboardStatus.textContent = message;
+    dashboardStatus.className = `dashboard-status dashboard-status-${state}`;
+    dashboardStatus.setAttribute("aria-busy", String(busy));
+}
+
+function openAuth(mode) {
+    authMode = mode;
+    authTitle.textContent = mode === "register" ? "Create patient account" : "Patient login";
+    authSubmit.textContent = mode === "register" ? "Create account" : "Login";
+    formMessage.textContent = "";
+    dialog.showModal();
+}
+
+function appendEmptyState(parent, message) {
+    addText(parent, "p", message, "empty-state");
+}
+
+function renderMetrics(metrics) {
+    dashboardMetrics.replaceChildren();
+    for (const [label, value] of metrics) {
+        const card = document.createElement("article");
+        card.className = "metric-card";
+        addText(card, "span", label, "metric-label");
+        addText(card, "strong", String(value), "metric-value");
+        dashboardMetrics.append(card);
+    }
+}
+
+function renderDoctorAppointments(appointments) {
+    dashboardContent.replaceChildren();
+    const section = document.createElement("section");
+    section.className = "dashboard-section";
+    addText(section, "h2", "Today's appointments");
+    if (!appointments.length) {
+        appendEmptyState(section, "No appointments scheduled for today.");
+        dashboardContent.append(section);
+        return;
+    }
+
+    for (const appointment of appointments) {
+        const card = document.createElement("article");
+        card.className = "appointment-card";
+        const start = new Date(appointment.slot.slot_start);
+        const end = new Date(appointment.slot.slot_end);
+        addText(card, "h3", appointment.patient.display_name);
+        addText(
+            card,
+            "p",
+            `${start.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})} – ${end.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}`,
+            "appointment-time",
+        );
+        addText(card, "p", appointment.patient.email, "muted-text");
+        const history = document.createElement("div");
+        history.className = "history-panel";
+        history.setAttribute("aria-live", "polite");
+        const historyButton = document.createElement("button");
+        historyButton.className = "button button-secondary";
+        historyButton.type = "button";
+        historyButton.textContent = "View patient history";
+        historyButton.addEventListener("click", async () => {
+            historyButton.disabled = true;
+            history.replaceChildren();
+            addText(history, "p", "Loading patient history...", "muted-text");
+            try {
+                const result = await apiRequest(
+                    `/api/v1/doctors/me/appointments/${appointment.id}/patient-history`,
+                );
+                renderPatientHistory(history, result.history);
+            } catch (error) {
+                history.replaceChildren();
+                const message = addText(history, "p", error.message, "dashboard-error");
+                message.setAttribute("role", "alert");
+            } finally {
+                historyButton.disabled = false;
+            }
+        });
+        card.append(historyButton, history);
+        section.append(card);
+    }
+    dashboardContent.append(section);
+}
+
+function renderPatientHistory(parent, history) {
+    parent.replaceChildren();
+    const profile = history.patient.profile;
+    addText(
+        parent,
+        "h4",
+        profile?.full_name || history.patient.email,
+        "history-title",
+    );
+    if (profile?.date_of_birth) {
+        addText(parent, "p", `Date of birth: ${profile.date_of_birth}`);
+    }
+    if (profile?.blood_group) {
+        addText(parent, "p", `Blood group: ${profile.blood_group}`);
+    }
+
+    const reports = document.createElement("div");
+    addText(reports, "h5", "Reports");
+    if (history.health_history.reports.length) {
+        for (const report of history.health_history.reports) {
+            addText(
+                reports,
+                "p",
+                `${report.title} · ${report.report_type} · ${report.report_date}`,
+            );
+        }
+    } else {
+        appendEmptyState(reports, "No reports on file.");
+    }
+    parent.append(reports);
+
+    const vitals = document.createElement("div");
+    addText(vitals, "h5", "Vitals");
+    if (history.health_history.vitals.length) {
+        for (const vital of history.health_history.vitals) {
+            addText(
+                vitals,
+                "p",
+                `${vital.vital_type}: ${vital.value} ${vital.unit} · ${vital.measured_at}`,
+            );
+        }
+    } else {
+        appendEmptyState(vitals, "No vitals on file.");
+    }
+    parent.append(vitals);
+}
+
+function renderDoctorCards(doctors) {
+    const section = document.createElement("section");
+    section.className = "dashboard-section";
+    addText(section, "h2", "Doctor verification");
+    if (!doctors.length) {
+        appendEmptyState(section, "No doctor accounts to review.");
+        dashboardContent.append(section);
+        return;
+    }
+
+    for (const doctor of doctors) {
+        const card = document.createElement("article");
+        card.className = "doctor-card";
+        const label = doctor.is_verified ? "Verified" : "Pending verification";
+        addText(card, "h3", doctor.email);
+        addText(card, "p", label, doctor.is_verified ? "status-verified" : "status-pending");
+        if (doctor.verified_at) {
+            addText(card, "p", `Verified ${new Date(doctor.verified_at).toLocaleString()}`);
+        }
+        const button = document.createElement("button");
+        button.className = doctor.is_verified ? "button button-secondary" : "button button-primary";
+        button.type = "button";
+        button.textContent = doctor.is_verified ? "Revoke verification" : "Verify doctor";
+        button.addEventListener("click", async () => {
+            button.disabled = true;
+            setDashboardStatus(`Updating verification for ${doctor.email}...`, "info", true);
+            try {
+                await apiRequest(`/api/v1/admin/doctors/${doctor.id}/verification`, {
+                    method: "PATCH",
+                    body: JSON.stringify({verified: !doctor.is_verified}),
+                });
+                await loadAdminDashboard();
+            } catch (error) {
+                setDashboardStatus(error.message, "error");
+                button.disabled = false;
+            }
+        });
+        card.append(button);
+        section.append(card);
+    }
+    dashboardContent.append(section);
+}
+
+async function loadDoctorDashboard() {
+    setDashboardStatus("Loading today's appointments...", "info", true);
+    dashboardMetrics.replaceChildren();
+    try {
+        const result = await apiRequest("/api/v1/doctors/me/dashboard");
+        renderDoctorAppointments(result.dashboard.appointments);
+        renderMetrics([["Appointments today", result.dashboard.appointments.length]]);
+        setDashboardStatus(`Schedule for ${result.dashboard.date}.`, "success");
+    } catch (error) {
+        dashboardContent.replaceChildren();
+        setDashboardStatus(error.message, "error");
+    }
+}
+
+async function loadAdminDashboard() {
+    setDashboardStatus("Loading administration overview...", "info", true);
+    dashboardMetrics.replaceChildren();
+    dashboardContent.replaceChildren();
+    try {
+        const [dashboardResult, doctorsResult] = await Promise.all([
+            apiRequest("/api/v1/admin/dashboard"),
+            apiRequest("/api/v1/admin/doctors"),
+        ]);
+        const metrics = dashboardResult.dashboard;
+        renderMetrics([
+            ["Active users", metrics.active_users],
+            ["Patients", metrics.patients],
+            ["Doctors", metrics.doctors],
+            ["Verified doctors", metrics.verified_doctors],
+            ["Pending verification", metrics.pending_doctor_verifications],
+            ["Appointments today", metrics.appointments_today],
+        ]);
+        renderDoctorCards(doctorsResult.doctors);
+        setDashboardStatus(`Administration overview for ${metrics.date}.`, "success");
+    } catch (error) {
+        dashboardContent.replaceChildren();
+        setDashboardStatus(error.message, "error");
+    }
+}
+
+async function showDashboard(user) {
+    dashboard.hidden = true;
+    dashboardContent.replaceChildren();
+    dashboardMetrics.replaceChildren();
+    if (user.role === "patient") {
+        apiStatus.textContent = "Patient signed in.";
+        return;
+    }
+
+    dashboard.hidden = false;
+    navActions.hidden = true;
+    document.querySelector(".hero").hidden = true;
+    if (user.role === "doctor") {
+        dashboardRole.textContent = "Doctor workspace";
+        dashboardTitle.textContent = "Today's care";
+        dashboardSubtitle.textContent = "Appointments and patient history for your care visits.";
+        if (!user.is_verified) {
+            setDashboardStatus(
+                "Your doctor account is awaiting administrator verification.",
+                "pending",
+            );
+            appendEmptyState(dashboardContent, "Dashboard access opens after verification.");
+            return;
+        }
+        await loadDoctorDashboard();
+    } else {
+        dashboardRole.textContent = "Admin workspace";
+        dashboardTitle.textContent = "Clinic overview";
+        dashboardSubtitle.textContent = "Monitor activity and review doctor accounts.";
+        await loadAdminDashboard();
+    }
+}
+
+function logOut() {
+    localStorage.removeItem("swasthsetu_access_token");
+    dashboard.hidden = true;
+    document.querySelector(".hero").hidden = false;
+    navActions.hidden = false;
+    dashboardMetrics.replaceChildren();
+    dashboardContent.replaceChildren();
+    apiStatus.textContent = "You have been logged out.";
+}
 
 async function checkApi() {
     try {
@@ -18,17 +318,10 @@ async function checkApi() {
     }
 }
 
-function openAuth(mode) {
-    authMode = mode;
-    authTitle.textContent = mode === "register" ? "Create patient account" : "Patient login";
-    authSubmit.textContent = mode === "register" ? "Create account" : "Login";
-    formMessage.textContent = "";
-    dialog.showModal();
-}
-
 document.querySelector("#login-button").addEventListener("click", () => openAuth("login"));
 document.querySelector("#register-button").addEventListener("click", () => openAuth("register"));
 document.querySelector("#hero-register").addEventListener("click", () => openAuth("register"));
+document.querySelector("#logout-button").addEventListener("click", logOut);
 
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -50,13 +343,26 @@ form.addEventListener("submit", async (event) => {
         }
         if (authMode === "login") {
             localStorage.setItem("swasthsetu_access_token", body.data.access_token);
-            formMessage.textContent = "Login successful.";
+            dialog.close();
+            await showDashboard(body.data.user);
         } else {
             formMessage.textContent = "Account created. You can now login.";
         }
-    } catch (_error) {
-        formMessage.textContent = "Cannot reach the backend.";
+    } catch (error) {
+        formMessage.textContent = error.message || "Cannot reach the backend.";
     }
 });
 
-checkApi();
+document.addEventListener("DOMContentLoaded", async () => {
+    await checkApi();
+    if (!accessToken()) {
+        return;
+    }
+    try {
+        const result = await apiRequest("/api/v1/auth/me");
+        await showDashboard(result.user);
+    } catch (_error) {
+        localStorage.removeItem("swasthsetu_access_token");
+        apiStatus.textContent = "Your session expired. Please sign in again.";
+    }
+});

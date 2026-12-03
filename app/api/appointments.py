@@ -17,7 +17,7 @@ def _identity() -> int:
 
 
 @appointments_blueprint.post("/appointments/doctor/availability")
-@role_required("doctor")
+@role_required("doctor", require_verified_doctor=True)
 def set_availability() -> tuple[Response, int]:
     payload = parse_json_object()
     slots = appointment_service.set_availability(
